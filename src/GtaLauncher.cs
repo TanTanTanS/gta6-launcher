@@ -90,6 +90,7 @@ static class LarpLauncher
 
         try { Bg = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_BG))); } catch { }
         try { Logo = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_LOGO))); } catch { }
+        HardwareInfo.Load();
         Form = new GtaForm(cfg);
         foreach (string a0 in args) if (a0 == "--play") { Form.StartGame(); break; }
         Application.Run(Form);
@@ -287,6 +288,108 @@ class ReleaseInfo
     public string LocalVersion = "";
 }
 
+class HardwareInfo
+{
+    public static string GpuName = "", GpuVendor = "未知", CpuName = "", CpuVendor = "未知", RamText = "", VramText = "", OsText = "";
+
+    public static bool IsAmdGpu { get { return GpuVendor.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0; } }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool GetPhysicallyInstalledSystemMemory(out ulong kilobytes);
+
+    static string VendorOf(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "未知";
+        string u = s.ToUpperInvariant();
+        if (u.Contains("NVIDIA") || u.Contains("GEFORCE") || u.Contains("QUADRO") || u.Contains("RTX") || u.Contains("GTX")) return "NVIDIA";
+        if (u.Contains("AMD") || u.Contains("RADEON") || u.Contains("ADVANCED MICRO")) return "AMD";
+        if (u.Contains("INTEL") || u.Contains("ARC")) return "Intel";
+        return "未知";
+    }
+
+    public static void Load()
+    {
+        try
+        {
+            using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey("SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}"))
+            {
+                if (k != null)
+                {
+                    string bestName = ""; long bestMem = -1; string bestVendor = "未知";
+                    foreach (string sub in k.GetSubKeyNames())
+                    {
+                        if (!System.Text.RegularExpressions.Regex.IsMatch(sub, "^[0-9]{4}$")) continue;
+                        using (Microsoft.Win32.RegistryKey d = k.OpenSubKey(sub))
+                        {
+                            if (d == null) continue;
+                            string desc = d.GetValue("DriverDesc") as string;
+                            if (string.IsNullOrEmpty(desc)) continue;
+                            string prov = (d.GetValue("ProviderName") as string) ?? "";
+                            long mem = 0;
+                            object q = d.GetValue("HardwareInformation.qwMemorySize");
+                            try { if (q is long) mem = (long)q; else if (q is int) mem = (long)(int)q; } catch { }
+                            if (mem > bestMem)
+                            {
+                                bestMem = mem;
+                                bestName = desc;
+                                bestVendor = VendorOf(desc + " " + prov);
+                            }
+                        }
+                    }
+                    if (bestName.Length > 0)
+                    {
+                        GpuName = bestName;
+                        GpuVendor = bestVendor;
+                        if (bestMem >= 1073741824L) VramText = Math.Round((double)bestMem / 1073741824.0) + " GB";
+                        else if (bestMem > 0) VramText = Math.Round((double)bestMem / 1048576.0) + " MB";
+                        else VramText = "未知";
+                    }
+                }
+            }
+        }
+        catch { }
+        if (GpuName.Length == 0) { GpuName = "未检测到"; if (VramText.Length == 0) VramText = "未知"; }
+        try
+        {
+            using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0"))
+            {
+                if (k != null)
+                {
+                    CpuName = ((k.GetValue("ProcessorNameString") as string) ?? "").Trim();
+                    string vid = ((k.GetValue("VendorIdentifier") as string) ?? "").Trim();
+                    CpuVendor = vid.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0 ? "AMD"
+                        : (vid.IndexOf("Intel", StringComparison.OrdinalIgnoreCase) >= 0 ? "Intel" : VendorOf(vid));
+                }
+            }
+        }
+        catch { }
+        try
+        {
+            ulong kb;
+            if (GetPhysicallyInstalledSystemMemory(out kb) && kb > 0)
+                RamText = Math.Round((double)kb / 1048576.0) + " GB";
+        }
+        catch { }
+        if (RamText.Length == 0) RamText = "未知";
+        try
+        {
+            using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"))
+            {
+                if (k != null)
+                {
+                    string name = ((k.GetValue("ProductName") as string) ?? "Windows");
+                    string disp = ((k.GetValue("DisplayVersion") as string) ?? "");
+                    string build = ((k.GetValue("CurrentBuild") as string) ?? "");
+                    int bv = 0; int.TryParse(build, out bv);
+                    if (bv >= 22000) name = name.Replace("Windows 10", "Windows 11");
+                    OsText = name + (disp.Length > 0 ? " " + disp : "");
+                }
+            }
+        }
+        catch { }
+        if (OsText.Length == 0) OsText = Environment.OSVersion.VersionString;
+    }
+}
 class Updater
 {
     public static string[] Mirrors = new string[] { "https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/" };
@@ -308,6 +411,7 @@ class Updater
 
     public static string CheckLatestFull()
     {
+        if (AmdMode) return CheckLatestAmdFull();
         string used;
         string json = TryGet("https://api.github.com/repos/larpcity/larp/releases/latest", 12000, out used);
         if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。"));
@@ -409,6 +513,7 @@ class Updater
 
     public static string CheckLatest(string root)
     {
+        if (AmdMode) return CheckLatestAmd(root);
         string used;
         string json = TryGet("https://api.github.com/repos/larpcity/larp/releases/latest", 12000, out used);
         if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。请用「选择本机 UPDATE 包」离线更新。"));
@@ -428,6 +533,82 @@ class Updater
         return info.Tag + "|" + info.AssetName + "|" + info.AssetUrl + "|" + info.LocalVersion;
     }
 
+    public static bool AmdMode
+    {
+        get
+        {
+            try { return HardwareInfo.IsAmdGpu || Environment.GetEnvironmentVariable("GTA_FORCE_AMD") == "1"; }
+            catch { return false; }
+        }
+    }
+
+    public static bool LocalIsAmd(string root)
+    {
+        try
+        {
+            string f = Path.Combine(root, "BUILD.txt");
+            return File.Exists(f) && File.ReadAllText(f).IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+        catch { return false; }
+    }
+
+    static bool VerNewer(string a, string b)
+    {
+        string[] x = a.TrimStart('v', 'V').Split('.');
+        string[] y = b.TrimStart('v', 'V').Split('.');
+        int n = Math.Max(x.Length, y.Length);
+        for (int i = 0; i < n; i++)
+        {
+            int m = 0, k = 0;
+            if (i < x.Length) int.TryParse(x[i], out m);
+            if (i < y.Length) int.TryParse(y[i], out k);
+            if (m != k) return m > k;
+        }
+        return false;
+    }
+
+    // 在所有已发布 release 里找最新的 AMD 资产（AMD 版可能落后于 NVIDIA 最新版）
+    static string[] BestAmdAsset(string kind)
+    {
+        string used;
+        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=60", 15000, out used);
+        if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。"));
+        string bestVer = "", bestTag = "", bestName = "", bestUrl = "";
+        foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+        {
+            string url = m.Groups[1].Value;
+            string fn = url.Substring(url.LastIndexOf('/') + 1);
+            if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+            if (fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            Match vm = Regex.Match(fn, @"larp-(v\d+(?:\.\d+){1,3}(?:-amd(?:\.\d+)?)?)-windows-amd-", RegexOptions.IgnoreCase);
+            if (!vm.Success) continue;
+            string disp = vm.Groups[1].Value;
+            Match nm = Regex.Match(disp, @"v(\d+(?:\.\d+){1,3})");
+            string ver = nm.Success ? nm.Groups[1].Value : disp;
+            if (bestVer.Length == 0 || VerNewer(ver, bestVer))
+            {
+                bestVer = ver;
+                bestTag = disp;
+                bestName = fn;
+                bestUrl = url;
+            }
+        }
+        if (bestUrl.Length == 0) throw new Exception(L.T("这个 release 里没有 zip 资产。"));
+        return new string[] { bestTag, bestVer, bestName, bestUrl };
+    }
+
+    public static string CheckLatestAmd(string root)
+    {
+        string[] a = BestAmdAsset("UPDATE");
+        return a[0] + "|" + a[2] + "|" + a[3] + "|" + LocalVersion(root) + "|" + a[1];
+    }
+
+    public static string CheckLatestAmdFull()
+    {
+        string[] a = BestAmdAsset("FULL");
+        return a[0] + "|" + a[2] + "|" + a[3];
+    }
     public static bool Download(string url, string dest, int timeoutMs, out string err)
     {
         err = "";
@@ -1079,13 +1260,16 @@ class GtaForm : Form
         string st = "";
         try
         {
+            bool amd = Updater.AmdMode;
             string packed = Updater.CheckLatest(LarpLauncher.Root);
             string[] parts = packed.Split('|');
             string tag = parts[0], asset = parts[1], url = parts[2], local = parts[3];
-            bool newer = VersionGreater(tag, local);
+            string numTag = parts.Length > 4 ? parts[4] : tag;
+            bool newer = VersionGreater(numTag, local) || (amd && !Updater.LocalIsAmd(LarpLauncher.Root) && tag.Length > 0);
             if (newer && url.Length > 0) st = L.T("本地版本 ") + local + L.T(" · 发现新版本 ") + tag + L.T("，可一键更新");
             else if (newer) st = L.T("本地版本 ") + local + L.T(" · 发现 ") + tag + L.T("（无 UPDATE 包）");
             else st = L.T("本地版本 ") + local + L.T(" · 已是最新");
+            if (amd) st += " (AMD)";
             BeginInvoke((MethodInvoker)delegate
             {
                 localVer = local;
@@ -1250,7 +1434,7 @@ class GtaForm : Form
         Size hs = TextRenderer.MeasureText(hint, new Font("Microsoft YaHei UI", 9f));
         TextRenderer.DrawText(g, hint, new Font("Microsoft YaHei UI", 9f), new Point(W - LarpLauncher.S(40) - hs.Width, H - LarpLauncher.S(40)), Color.FromArgb(180, 165, 168, 182));
 
-        if (!drawerOpen) { foreach (Btn b in buttons) if (!b.Drawer) PaintButton(g, b); return; }
+        if (!drawerOpen) { foreach (Btn b in buttons) if (!b.Drawer) PaintButton(g, b); PaintHwInfo(g); return; }
 
         // 抽屉
         using (LinearGradientBrush br = new LinearGradientBrush(drawerRect, Color.FromArgb(248, 10, 10, 15), Color.FromArgb(238, 14, 14, 20), LinearGradientMode.Horizontal))
@@ -1299,6 +1483,46 @@ class GtaForm : Form
             return;
         }
         Dlg.Info(this, L.T("已在浏览器打开夸克网盘（pan.quark.cn），提取码 37LA 已复制到剪贴板。"));
+    }
+    static string WithVendor(string vendor, string name)
+    {
+        if (string.IsNullOrEmpty(name)) return name;
+        string vu = (vendor ?? "").ToUpperInvariant();
+        if (vu.Length > 0 && vu != "未知" && name.ToUpperInvariant().Contains(vu)) return name;
+        return (vendor == null || vendor.Length == 0 || vendor == "未知" ? "" : vendor + " ") + name;
+    }
+
+    void PaintHwInfo(Graphics g)
+    {
+        int W = ClientSize.Width, H = ClientSize.Height;
+        int cw = LarpLauncher.S(620), rowH = LarpLauncher.S(34), titleH = LarpLauncher.S(34);
+        string[][] rows = new string[][] {
+            new string[] { L.T("显卡"), WithVendor(HardwareInfo.GpuVendor, HardwareInfo.GpuName) },
+            new string[] { L.T("处理器"), WithVendor(HardwareInfo.CpuVendor, HardwareInfo.CpuName) },
+            new string[] { L.T("系统内存"), HardwareInfo.RamText },
+            new string[] { L.T("显存"), HardwareInfo.VramText },
+            new string[] { L.T("系统"), HardwareInfo.OsText },
+        };
+        int ch = titleH + rows.Length * rowH + LarpLauncher.S(14);
+        Rectangle card = new Rectangle(W - cw - LarpLauncher.S(40), (H - ch) / 2, cw, ch);
+        FillRound(g, card, LarpLauncher.S(14), Color.FromArgb(170, 12, 12, 18));
+        StrokeRound(g, card, LarpLauncher.S(14), Color.FromArgb(75, 255, 255, 255));
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 45, 111)))
+            g.FillRectangle(b, card.X + LarpLauncher.S(18), card.Y + LarpLauncher.S(17), LarpLauncher.S(4), LarpLauncher.S(16));
+        TextRenderer.DrawText(g, L.T("本机配置"), new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold),
+            new Rectangle(card.X + LarpLauncher.S(32), card.Y + LarpLauncher.S(8), card.Width - LarpLauncher.S(48), titleH),
+            Color.FromArgb(235, 235, 238, 245), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        int y = card.Y + titleH + LarpLauncher.S(8);
+        foreach (string[] r in rows)
+        {
+            TextRenderer.DrawText(g, r[0], new Font("Microsoft YaHei UI", 9.5f),
+                new Rectangle(card.X + LarpLauncher.S(20), y, LarpLauncher.S(100), rowH),
+                Color.FromArgb(175, 195, 200, 214), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, r[1], new Font("Microsoft YaHei UI", 9f),
+                new Rectangle(card.X + LarpLauncher.S(120), y, card.Width - LarpLauncher.S(144), rowH),
+                Color.White, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            y += rowH;
+        }
     }
     void PaintLang(Graphics g)
     {

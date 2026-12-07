@@ -121,3 +121,9 @@ FULL 包里没有 bin\larp.exe。	FULL 包裡沒有 bin\larp.exe。	The FULL pac
 否	否	No	Нет	Non	いいえ
 取消	取消	Cancel	Отмена	Annuler	キャンセル
 游戏运行中，先退出游戏。	遊戲執行中，請先退出遊戲。	The game is running - quit it first.	Игра запущена - сначала закройте её.	Le jeu est en cours - quittez-le d abord.	ゲーム実行中です。先に終了してください。
+本机配置	本機配置	This PC	Этот компьютер	Cet ordinateur	この PC
+显卡	顯示卡	Graphics card	Видеокарта	Carte graphique	グラフィック
+处理器	處理器	Processor	Процессор	Processeur	プロセッサ
+系统内存	系統記憶體	System memory	ОЗУ	Mémoire système	メモリ
+显存	顯示記憶體	VRAM	Видеопамять	VRAM	VRAM
+系统	系統	System	Система	Système	システム

@@ -151,6 +151,12 @@ static class L
         d["否"] = new string[] { "否", "No", "Нет", "Non", "いいえ" };
         d["取消"] = new string[] { "取消", "Cancel", "Отмена", "Annuler", "キャンセル" };
         d["游戏运行中，先退出游戏。"] = new string[] { "遊戲執行中，請先退出遊戲。", "The game is running - quit it first.", "Игра запущена - сначала закройте её.", "Le jeu est en cours - quittez-le d abord.", "ゲーム実行中です。先に終了してください。" };
+        d["本机配置"] = new string[] { "本機配置", "This PC", "Этот компьютер", "Cet ordinateur", "この PC" };
+        d["显卡"] = new string[] { "顯示卡", "Graphics card", "Видеокарта", "Carte graphique", "グラフィック" };
+        d["处理器"] = new string[] { "處理器", "Processor", "Процессор", "Processeur", "プロセッサ" };
+        d["系统内存"] = new string[] { "系統記憶體", "System memory", "ОЗУ", "Mémoire système", "メモリ" };
+        d["显存"] = new string[] { "顯示記憶體", "VRAM", "Видеопамять", "VRAM", "VRAM" };
+        d["系统"] = new string[] { "系統", "System", "Система", "Système", "システム" };
         return d;
     }
 }
