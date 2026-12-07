@@ -1438,8 +1438,9 @@ class GtaForm : Form
             TextRenderer.DrawText(g, L.T("已设置游戏，但没有 Larp —— 点左下角「安装 Larp」联网安装，或在设置里选择已有目录"), new Font("Microsoft YaHei UI", 9.5f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(240)), Color.FromArgb(255, 196, 90));
 
         // 状态（左下按钮上方）
-        TextRenderer.DrawText(g, L.T(status), new Font("Microsoft YaHei UI", 10f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(206)), Color.FromArgb(235, 210, 212, 224));
-        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(148), LarpLauncher.S(900), LarpLauncher.S(28)), updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        if (status != L.T("就绪 · 配置自动写入 Larp 目录"))
+            TextRenderer.DrawText(g, L.T(status), new Font("Microsoft YaHei UI", 10f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(206)), Color.FromArgb(235, 210, 212, 224));
+        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(132), LarpLauncher.S(900), LarpLauncher.S(24)), updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
         // 底部提示（右下角）
         string hint = L.T("F10 游戏内菜单 · F9 帧率面板 · 地图鼠标已关");
