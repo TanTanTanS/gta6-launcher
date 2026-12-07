@@ -1511,7 +1511,7 @@ class GtaForm : Form
     void PaintHwInfo(Graphics g)
     {
         int W = ClientSize.Width, H = ClientSize.Height;
-        int cw = LarpLauncher.S(520), rowH = LarpLauncher.S(36), titleH = LarpLauncher.S(36);
+        int cw = LarpLauncher.S(460), rowH = LarpLauncher.S(34), titleH = LarpLauncher.S(34);
         string[][] rows = new string[][] {
             new string[] { L.T("显卡"), WithVendor(HardwareInfo.GpuVendor, HardwareInfo.GpuName) },
             new string[] { L.T("处理器"), WithVendor(HardwareInfo.CpuVendor, HardwareInfo.CpuName) },
@@ -1520,19 +1520,20 @@ class GtaForm : Form
             new string[] { L.T("系统"), HardwareInfo.OsText },
         };
         int ch = titleH + rows.Length * rowH + LarpLauncher.S(14);
-        int x = W - cw - LarpLauncher.S(40), y = (H - ch) / 2;
-        Font titleFont = new Font("Microsoft YaHei UI", 11.5f, FontStyle.Bold);
-        Font labelFont = new Font("Microsoft YaHei UI", 10f);
-        Font valueFont = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold);
+        int x = (int)(W * 0.407), y = (int)(H * 0.692);
+        Font titleFont = new Font("Microsoft YaHei UI", 11f, FontStyle.Bold);
+        Font labelFont = new Font("Microsoft YaHei UI", 9.5f);
+        Font valueFont = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold);
+        Color pink = Color.FromArgb(255, 255, 100, 175);
         DrawPlainText(g, L.T("本机配置"), titleFont, new Rectangle(x, y + LarpLauncher.S(6), cw, titleH),
             Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         int yy = y + titleH + LarpLauncher.S(8);
         foreach (string[] r in rows)
         {
             DrawPlainText(g, r[0], labelFont, new Rectangle(x, yy, LarpLauncher.S(104), rowH),
-                Color.FromArgb(255, 255, 45, 111), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                pink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
             DrawPlainText(g, r[1], valueFont, new Rectangle(x + LarpLauncher.S(104), yy, cw - LarpLauncher.S(104), rowH),
-                Color.White, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                pink, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             yy += rowH;
         }
     }
