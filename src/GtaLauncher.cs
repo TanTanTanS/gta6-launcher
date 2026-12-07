@@ -1526,7 +1526,7 @@ class GtaForm : Form
         Font valueFont = new Font("Microsoft YaHei UI", 9f, FontStyle.Bold);
         Color pink = Color.FromArgb(255, 255, 100, 175);
         DrawPlainText(g, L.T("本机配置"), titleFont, new Rectangle(x, y + LarpLauncher.S(6), cw, titleH),
-            Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Color.FromArgb(255, 255, 100, 175), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         int yy = y + titleH + LarpLauncher.S(8);
         foreach (string[] r in rows)
         {
