@@ -1,0 +1,7 @@
+﻿dist/
+*.exe
+*.zip
+*.bak-*
+launcher.ini
+thumbs.db
+.DS_Store

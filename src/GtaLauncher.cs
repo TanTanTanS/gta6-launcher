@@ -1,0 +1,1561 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Text.RegularExpressions;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+static class LarpLauncher
+{
+    static readonly string B64_BG = "__B64_BG__";
+    static readonly string B64_SETTINGS = "__B64_SETTINGS__";
+    static readonly string B64_CONTROLS = "__B64_CONTROLS__";
+    static readonly string B64_LOGO = "__B64_LOGO__";
+    static readonly string[] ConfigEntries = new string[] { "data/7952987A/settings.ini", "controls.ini", "options.ini" };
+
+    public static string ExeDir, Root, GameDir;
+    public static Image Bg, Logo;
+    public static GtaForm Form;
+    public static volatile bool Busy;
+    public static double K = 1.0;
+
+    public static int S(int v) { return (int)Math.Round(v * K); }
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        ExeDir = Path.GetDirectoryName(Application.ExecutablePath);
+        LauncherConfig cfg = LauncherConfig.Load();
+        L.FromTag(cfg.Lang);
+        Root = SilentFindLarp(cfg);
+        GameDir = SilentFindGame(cfg);
+
+        string cliMode = null, cliPath = null;
+        for (int i = 0; i + 1 < args.Length; i++)
+            if (args[i] == "--export" || args[i] == "--import") { cliMode = args[i]; cliPath = args[i + 1]; }
+        if (cliMode != null)
+        {
+            if (!Updater.IsLarpDir(Root)) Environment.Exit(1);
+            int n = cliMode == "--export" ? ExportTo(cliPath) : ImportFrom(cliPath);
+            Environment.Exit(n >= 0 ? 0 : 1);
+            return;
+        }
+
+        string resultFile = Path.Combine(Path.GetTempPath(), "larp-updater-result.txt");
+        for (int i = 0; i + 1 < args.Length; i++)
+        {
+            if (args[i] == "--apply-zip")
+            {
+                if (!Updater.IsLarpDir(Root))
+                {
+                    File.WriteAllText(resultFile, "FAIL 未设置 Larp 目录", new UTF8Encoding(false));
+                    Environment.Exit(1);
+                }
+                try
+                {
+                    string detail;
+                    Updater.ApplyZip(args[i + 1], Root, out detail);
+                    File.WriteAllText(resultFile, "OK " + detail, new UTF8Encoding(false));
+                    Environment.Exit(0);
+                }
+                catch (Exception ex)
+                {
+                    File.WriteAllText(resultFile, "FAIL " + ex.Message, new UTF8Encoding(false));
+                    Environment.Exit(1);
+                }
+            }
+        }
+        if (args.Length > 0 && args[0] == "--check-update")
+        {
+            try
+            {
+                File.WriteAllText(resultFile, "OK " + Updater.CheckLatest(Root), new UTF8Encoding(false));
+                Environment.Exit(0);
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(resultFile, "FAIL " + ex.Message, new UTF8Encoding(false));
+                Environment.Exit(1);
+            }
+        }
+        Updater.Init();
+
+        try { Bg = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_BG))); } catch { }
+        try { Logo = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_LOGO))); } catch { }
+        Form = new GtaForm(cfg);
+        foreach (string a0 in args) if (a0 == "--play") { Form.StartGame(); break; }
+        Application.Run(Form);
+    }
+
+    public static string FindRoot(string[] args)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (Directory.Exists(args[i]))
+            {
+                string a = Path.GetFullPath(args[i]);
+                if (File.Exists(Path.Combine(a, "bin", "larp.exe"))) return a;
+            }
+        }
+        if (File.Exists(Path.Combine(ExeDir, "bin", "larp.exe"))) return ExeDir;
+        string memo = Path.Combine(ExeDir, "larp-dir.txt");
+        try
+        {
+            if (File.Exists(memo))
+            {
+                string p = File.ReadAllText(memo, Encoding.UTF8).Trim();
+                if (p.Length > 0 && File.Exists(Path.Combine(p, "bin", "larp.exe"))) return p;
+            }
+        }
+        catch { }
+        try
+        {
+            foreach (string dd in Directory.GetDirectories(ExeDir))
+                if (File.Exists(Path.Combine(dd, "bin", "larp.exe"))) return dd;
+        }
+        catch { }
+        using (FolderBrowserDialog fbd = new FolderBrowserDialog())
+        {
+            fbd.Description = L.T("选择 Larp 文件夹（里面有 bin\\larp.exe 的那个）");
+            fbd.ShowNewFolderButton = false;
+            if (fbd.ShowDialog() != DialogResult.OK) return null;
+            string p = Path.GetFullPath(fbd.SelectedPath);
+            if (!File.Exists(Path.Combine(p, "bin", "larp.exe"))) return null;
+            try { if (!string.Equals(p, ExeDir, StringComparison.OrdinalIgnoreCase)) File.WriteAllText(memo, p, new UTF8Encoding(false)); } catch { }
+            return p;
+        }
+    }
+
+    public static string ResolveGame(string r)
+    {
+        try
+        {
+            string f = Path.Combine(r, "game-dir.txt");
+            if (File.Exists(f))
+            {
+                string p = File.ReadAllText(f, Encoding.UTF8).Trim();
+                if (p.Length > 0 && File.Exists(Path.Combine(p, "game_scarlett_master.exe"))) return p;
+            }
+        }
+        catch { }
+        if (File.Exists(Path.Combine(r, "game_scarlett_master.exe"))) return r;
+        return null;
+    }
+
+    public static string SilentFindLarp(LauncherConfig cfg)
+    {
+        string[] c = new string[] { cfg.LarpDir, ExeDir, SafeReadText(Path.Combine(ExeDir, "larp-dir.txt")) };
+        foreach (string p in c) if (Updater.IsLarpDir(p)) return Path.GetFullPath(p);
+        foreach (string dd in SafeDirs(ExeDir)) if (Updater.IsLarpDir(dd)) return Path.GetFullPath(dd);
+        string g = Updater.IsGameDir(cfg.GameDir) ? cfg.GameDir : null;
+        if (g != null) foreach (string dd in SafeDirs(g)) if (Updater.IsLarpDir(dd)) return Path.GetFullPath(dd);
+        return null;
+    }
+
+    public static string SilentFindGame(LauncherConfig cfg)
+    {
+        if (Updater.IsGameDir(cfg.GameDir)) return Path.GetFullPath(cfg.GameDir);
+        if (Updater.IsLarpDir(Root))
+        {
+            string gd = SafeReadText(Path.Combine(Root, "game-dir.txt"));
+            if (Updater.IsGameDir(gd)) return Path.GetFullPath(gd);
+            if (Updater.IsGameDir(Root)) return Root;
+        }
+        return null;
+    }
+
+    static string SafeReadText(string p)
+    {
+        try { return File.Exists(p) ? File.ReadAllText(p, Encoding.UTF8).Trim() : null; } catch { return null; }
+    }
+
+    static string[] SafeDirs(string p)
+    {
+        try { return Directory.Exists(p) ? Directory.GetDirectories(p) : new string[0]; } catch { return new string[0]; }
+    }
+    static void WriteIfMissing(string path, string b64)
+    {
+        try
+        {
+            if (File.Exists(path)) return;
+            string dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllBytes(path, Convert.FromBase64String(b64));
+        }
+        catch { }
+    }
+
+    static void ApplyProfile()
+    {
+        WriteIfMissing(Path.Combine(Root, "data", "7952987A", "settings.ini"), B64_SETTINGS);
+        WriteIfMissing(Path.Combine(Root, "controls.ini"), B64_CONTROLS);
+        WriteIfMissing(Path.Combine(Root, "data", "7952987A", "controls.ini"), B64_CONTROLS);
+    }
+
+    static void TryFixShaderHeap()
+    {
+        try
+        {
+            string exe = Path.Combine(Root, "bin", "larp.exe");
+            var probe = new ProcessStartInfo(exe, "nv-profile");
+            probe.UseShellExecute = false; probe.CreateNoWindow = true;
+            probe.RedirectStandardOutput = true; probe.RedirectStandardError = true;
+            using (Process p = Process.Start(probe))
+            {
+                string outp = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+                p.WaitForExit(15000);
+                if (outp.Contains("2048")) return;
+            }
+            var widen = new ProcessStartInfo(exe, "nv-profile --mb 2048");
+            widen.UseShellExecute = false; widen.CreateNoWindow = true;
+            widen.RedirectStandardOutput = true; widen.RedirectStandardError = true;
+            using (Process p = Process.Start(widen)) { p.StandardOutput.ReadToEnd(); p.WaitForExit(30000); }
+        }
+        catch { }
+    }
+
+    static string SafeName(string entry)
+    {
+        if (string.IsNullOrEmpty(entry)) return null;
+        string n = entry.Replace('\\', '/').TrimStart('/');
+        foreach (string c in ConfigEntries) if (string.Equals(n, c, StringComparison.OrdinalIgnoreCase)) return c;
+        return null;
+    }
+
+    public static int ExportTo(string path)
+    {
+        try
+        {
+            int n = 0;
+            using (FileStream fs = File.Create(path))
+            using (ZipArchive zip = new ZipArchive(fs, ZipArchiveMode.Create))
+            {
+                foreach (string entry in ConfigEntries)
+                {
+                    string src = Path.Combine(Root, entry.Replace('/', Path.DirectorySeparatorChar));
+                    if (!File.Exists(src)) continue;
+                    ZipArchiveEntry ze = zip.CreateEntry(entry, CompressionLevel.Optimal);
+                    using (Stream outs = ze.Open())
+                    using (FileStream ins = File.OpenRead(src)) ins.CopyTo(outs);
+                    n++;
+                }
+            }
+            return n;
+        }
+        catch { return -1; }
+    }
+
+    public static int ImportFrom(string path)
+    {
+        try
+        {
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            int n = 0;
+            using (ZipArchive zip = ZipFile.OpenRead(path))
+            {
+                foreach (ZipArchiveEntry ze in zip.Entries)
+                {
+                    string name = SafeName(ze.FullName);
+                    if (name == null) continue;
+                    string dst = Path.Combine(Root, name.Replace('/', Path.DirectorySeparatorChar));
+                    string dir = Path.GetDirectoryName(dst);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                    if (File.Exists(dst)) File.Copy(dst, dst + ".bak-" + stamp, true);
+                    ze.ExtractToFile(dst, true);
+                    n++;
+                }
+            }
+            return n;
+        }
+        catch { return -1; }
+    }
+}
+
+class ReleaseInfo
+{
+    public string Tag = "";
+    public string AssetName = "";
+    public string AssetUrl = "";
+    public string LocalVersion = "";
+}
+
+class Updater
+{
+    public static string[] Mirrors = new string[] { "https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/" };
+
+    public static void Init()
+    {
+        try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+    }
+
+    public static bool IsLarpDir(string p)
+    {
+        return !string.IsNullOrEmpty(p) && File.Exists(Path.Combine(p, "bin", "larp.exe"));
+    }
+
+    public static bool IsGameDir(string p)
+    {
+        return !string.IsNullOrEmpty(p) && File.Exists(Path.Combine(p, "game_scarlett_master.exe"));
+    }
+
+    public static string CheckLatestFull()
+    {
+        string used;
+        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases/latest", 12000, out used);
+        if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。"));
+        Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+        if (!tag.Success) throw new Exception(L.T("GitHub 返回内容无法解析。"));
+        string fullName = "", fullUrl = "", anyName = "", anyUrl = "";
+        foreach (Match m in Regex.Matches(json, "\"name\"\\s*:\\s*\"([^\"]+)\"[\\s\\S]*?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+        {
+            string nm = m.Groups[1].Value, url = m.Groups[2].Value;
+            if (!nm.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+            if (anyUrl.Length == 0) { anyName = nm; anyUrl = url; }
+            if (nm.IndexOf("FULL", StringComparison.OrdinalIgnoreCase) >= 0) { fullName = nm; fullUrl = url; }
+        }
+        if (fullUrl.Length == 0 && anyUrl.Length > 0) { fullName = anyName; fullUrl = anyUrl; }
+        if (fullUrl.Length == 0) throw new Exception(L.T("这个 release 里没有 zip 资产。"));
+        return tag.Groups[1].Value + "|" + fullName + "|" + fullUrl;
+    }
+
+    static string FindLarpRoot(string dir)
+    {
+        if (File.Exists(Path.Combine(dir, "bin", "larp.exe"))) return dir;
+        try
+        {
+            foreach (string d in Directory.GetDirectories(dir))
+            {
+                string r = FindLarpRoot(d);
+                if (r != null) return r;
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    static void CopyDir(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (string f in Directory.GetFiles(src)) File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), true);
+        foreach (string dd in Directory.GetDirectories(src)) CopyDir(dd, Path.Combine(dst, Path.GetFileName(dd)));
+    }
+
+    public static string InstallFull(string zipPath, string gameDir)
+    {
+        string tmp = Path.Combine(Path.GetTempPath(), "larp-full-" + DateTime.Now.ToString("yyyyMMddHHmmss"));
+        try
+        {
+            Directory.CreateDirectory(tmp);
+            ZipFile.ExtractToDirectory(zipPath, tmp);
+            string larpRoot = FindLarpRoot(tmp);
+            if (larpRoot == null) throw new Exception(L.T("FULL 包里没有 bin\\larp.exe。"));
+            string target = Path.Combine(gameDir, "Larp");
+            CopyDir(larpRoot, target);
+            try { File.WriteAllText(Path.Combine(target, "game-dir.txt"), gameDir, new UTF8Encoding(false)); } catch { }
+            return target;
+        }
+        finally
+        {
+            try { Directory.Delete(tmp, true); } catch { }
+        }
+    }
+    public static string LocalVersion(string root)
+    {
+        try
+        {
+            string f = Path.Combine(root, "BUILD.txt");
+            if (File.Exists(f))
+            {
+                string line = File.ReadAllLines(f)[0];
+                Match m = Regex.Match(line, @"v?\d+(?:\.\d+){1,3}");
+                if (m.Success) return m.Value;
+                return line.Trim();
+            }
+        }
+        catch { }
+        return L.T("未知");
+    }
+
+    static string HttpGet(string url, int timeoutMs)
+    {
+        HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+        req.UserAgent = "larp-launcher";
+        req.Accept = "application/vnd.github+json";
+        req.Timeout = timeoutMs;
+        req.ReadWriteTimeout = timeoutMs;
+        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+        using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+            return sr.ReadToEnd();
+    }
+
+    public static string TryGet(string url, int timeoutMs, out string usedUrl)
+    {
+        usedUrl = url;
+        try { return HttpGet(url, timeoutMs); } catch { }
+        foreach (string m in Mirrors)
+        {
+            try { string body = HttpGet(m + url, timeoutMs); usedUrl = m + url; return body; } catch { }
+        }
+        return null;
+    }
+
+    public static string CheckLatest(string root)
+    {
+        string used;
+        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases/latest", 12000, out used);
+        if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。请用「选择本机 UPDATE 包」离线更新。"));
+        Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+        if (!tag.Success) throw new Exception(L.T("GitHub 返回内容无法解析（可能被代理改写）。"));
+        string assetName = "", assetUrl = "";
+        Match m = Regex.Match(json, "\"name\"\\s*:\\s*\"([^\"]+)\"[\\s\\S]*?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"");
+        Match mUpdate = Regex.Match(json, "\"name\"\\s*:\\s*\"([^\"]*?UPDATE[^\"]*?\\.zip)\"[\\s\\S]*?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
+        if (mUpdate.Success) { assetName = mUpdate.Groups[1].Value; assetUrl = mUpdate.Groups[2].Value; }
+        else if (m.Success && m.Groups[1].Value.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        { assetName = m.Groups[1].Value; assetUrl = m.Groups[2].Value; }
+        ReleaseInfo info = new ReleaseInfo();
+        info.Tag = tag.Groups[1].Value;
+        info.AssetName = assetName;
+        info.AssetUrl = assetUrl;
+        info.LocalVersion = LocalVersion(root);
+        return info.Tag + "|" + info.AssetName + "|" + info.AssetUrl + "|" + info.LocalVersion;
+    }
+
+    public static bool Download(string url, string dest, int timeoutMs, out string err)
+    {
+        err = "";
+        try { DownloadFrom(url, dest, timeoutMs); return true; } catch (Exception ex1) { err = ex1.Message; }
+        foreach (string m in Mirrors)
+        {
+            try { DownloadFrom(m + url, dest, timeoutMs); return true; } catch (Exception ex2) { err = ex2.Message; }
+        }
+        return false;
+    }
+
+    public static void DownloadWithProgress(string url, string dest, int timeoutMs, Action<long, long> progress)
+    {
+        try { DownloadProgressFrom(url, dest, timeoutMs, progress); return; } catch { }
+        foreach (string m in Mirrors)
+        {
+            try { DownloadProgressFrom(m + url, dest, timeoutMs, progress); return; } catch { }
+        }
+        throw new Exception(L.T("下载失败：GitHub 直连和所有代理都不通。"));
+    }
+
+    static void DownloadProgressFrom(string url, string dest, int timeoutMs, Action<long, long> progress)
+    {
+        HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+        req.UserAgent = "larp-launcher";
+        req.Timeout = timeoutMs;
+        req.ReadWriteTimeout = timeoutMs;
+        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+        using (Stream s = resp.GetResponseStream())
+        using (FileStream fs = File.Create(dest))
+        {
+            long total = resp.ContentLength;
+            byte[] buf = new byte[81920];
+            long got = 0;
+            int r;
+            while ((r = s.Read(buf, 0, buf.Length)) > 0)
+            {
+                fs.Write(buf, 0, r);
+                got += r;
+                if (progress != null) progress(got, total);
+            }
+        }
+    }
+
+    static void DownloadFrom(string url, string dest, int timeoutMs)
+    {
+        HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+        req.UserAgent = "larp-launcher";
+        req.Timeout = timeoutMs;
+        req.ReadWriteTimeout = timeoutMs;
+        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+        using (Stream s = resp.GetResponseStream())
+        using (FileStream fs = File.Create(dest))
+            s.CopyTo(fs);
+    }
+
+    public static int ApplyZip(string zipPath, string root, out string detail)
+    {
+        detail = "";
+        if (Process.GetProcessesByName("larp").Length > 0)
+            throw new Exception(L.T("游戏正在运行，请先退出游戏再更新（bin\\larp.exe 被占用无法覆盖）。"));
+        int n = 0;
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        string[] skipRoots = new string[] { "data", "cache", "logs", "saves" };
+        using (ZipArchive zip = ZipFile.OpenRead(zipPath))
+        {
+            foreach (ZipArchiveEntry ze in zip.Entries)
+            {
+                string name = ze.FullName.Replace('\\', '/');
+                if (name.Length == 0 || name.EndsWith("/")) continue;
+                if (name.StartsWith("/") || name.Contains("..") || name.Contains(":")) continue;
+                string first = name.Split('/')[0].ToLowerInvariant();
+                bool skip = false;
+                foreach (string s in skipRoots) if (first == s) { skip = true; break; }
+                if (skip) continue;
+                string dst = Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar));
+                string dir = Path.GetDirectoryName(dst);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                if (File.Exists(dst))
+                {
+                    string low = name.ToLowerInvariant();
+                    if (low == "options.ini" || low == "controls.ini" || low == "game-dir.txt")
+                    {
+                        try { File.Copy(dst, dst + ".bak-" + stamp, true); } catch { }
+                    }
+                }
+                ze.ExtractToFile(dst, true);
+                n++;
+            }
+        }
+        if (!File.Exists(Path.Combine(root, "bin", "larp.exe")))
+            throw new Exception(L.T("更新包里没有 bin\\larp.exe，可能不是完整的 Larp UPDATE 包。"));
+        detail = L.T("已覆盖 ") + n + L.T("个文件");
+        return n;
+    }
+}
+
+class UpdateDialog : Form
+{
+    readonly string root;
+    TextBox log;
+    Label lblLocal, lblLatest;
+    Button btnCheck, btnInstall, btnLocalZip;
+    string latestUrl = "", latestTag = "";
+
+    public UpdateDialog(string larpRoot)
+    {
+        root = larpRoot;
+        Text = "更新 Larp";
+        StartPosition = FormStartPosition.CenterParent;
+        ClientSize = new Size(600, 430);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        MinimizeBox = false;
+        Font = new Font("Microsoft YaHei UI", 9f);
+        BackColor = Color.FromArgb(24, 24, 30);
+        ForeColor = Color.White;
+
+        lblLocal = new Label();
+        lblLocal.Text = "本地版本：" + Updater.LocalVersion(root);
+        lblLocal.SetBounds(20, 16, 560, 24);
+        Controls.Add(lblLocal);
+
+        lblLatest = new Label();
+        lblLatest.Text = "最新版本：未检查";
+        lblLatest.SetBounds(20, 44, 560, 24);
+        Controls.Add(lblLatest);
+
+        btnCheck = new Button();
+        btnCheck.Text = "检查更新";
+        btnCheck.SetBounds(20, 84, 150, 40);
+        btnCheck.Click += delegate { CheckAsync(); };
+        Controls.Add(btnCheck);
+
+        btnInstall = new Button();
+        btnInstall.Text = "下载并安装";
+        btnInstall.SetBounds(180, 84, 150, 40);
+        btnInstall.Enabled = false;
+        btnInstall.Click += delegate { InstallAsync(); };
+        Controls.Add(btnInstall);
+
+        btnLocalZip = new Button();
+        btnLocalZip.Text = "选择本机 UPDATE 包…";
+        btnLocalZip.SetBounds(340, 84, 240, 40);
+        btnLocalZip.Click += delegate { LocalZip(); };
+        Controls.Add(btnLocalZip);
+
+        log = new TextBox();
+        log.Multiline = true;
+        log.ReadOnly = true;
+        log.ScrollBars = ScrollBars.Vertical;
+        log.BackColor = Color.FromArgb(16, 16, 22);
+        log.ForeColor = Color.Gainsboro;
+        log.Font = new Font("Consolas", 9f);
+        log.SetBounds(20, 140, 560, 230);
+        Controls.Add(log);
+
+        Button btnClose = new Button();
+        btnClose.Text = "关闭";
+        btnClose.SetBounds(480, 382, 100, 34);
+        btnClose.Click += delegate { Close(); };
+        Controls.Add(btnClose);
+
+        Log(L.T("国内网络会自动尝试 GitHub 代理：gh-proxy.com / ghproxy.net / ghfast.top"));
+        Log(L.T("也可以从浏览器/网盘下载 Larp 的 UPDATE zip，再用左边「选择本机 UPDATE 包」离线覆盖。"));
+    }
+
+    void Log(string s)
+    {
+        if (log.InvokeRequired) { log.BeginInvoke((MethodInvoker)delegate { Log(s); }); return; }
+        log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + Environment.NewLine);
+    }
+
+    void CheckAsync()
+    {
+        btnCheck.Enabled = false;
+        Log(L.T("正在检查 github.com/larpcity/larp 最新 release …"));
+        Thread t = new Thread(delegate ()
+        {
+            try
+            {
+                string packed = Updater.CheckLatest(root);
+                string[] parts = packed.Split('|');
+                latestTag = parts[0];
+                string assetName = parts[1];
+                latestUrl = parts[2];
+                string local = parts[3];
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    lblLatest.Text = "最新版本：" + latestTag + (latestUrl.Length == 0 ? L.T("（未找到 UPDATE zip 资产）") : "  ·  " + assetName);
+                    btnInstall.Enabled = latestUrl.Length > 0;
+                    if (latestTag.TrimStart('v') == local.TrimStart('v')) Log(L.T("当前已是最新版本（") + local + "）。");
+                    else if (latestUrl.Length == 0) Log(L.T("发现新版本 ") + latestTag + L.T("，但该 release 里没有 UPDATE zip。"));
+                    else Log(L.T("发现新版本 ") + latestTag + L.T("（本地 ") + local + L.T("），点「下载并安装」。"));
+                });
+            }
+            catch (Exception ex)
+            {
+                BeginInvoke((MethodInvoker)delegate { Log(L.T("检查失败：") + ex.Message); });
+            }
+            finally
+            {
+                BeginInvoke((MethodInvoker)delegate { btnCheck.Enabled = true; });
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+
+    void InstallAsync()
+    {
+        if (latestUrl.Length == 0) return;
+        btnCheck.Enabled = false; btnInstall.Enabled = false; btnLocalZip.Enabled = false;
+        Log(L.T("开始下载：") + latestUrl);
+        Thread t = new Thread(delegate ()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "larp-update-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".zip");
+            try
+            {
+                string err;
+                Log(L.T("下载中（大文件可能需要几分钟）…"));
+                if (!Updater.Download(latestUrl, tmp, 120000, out err))
+                    throw new Exception(L.T("下载失败：") + err);
+                long size = new FileInfo(tmp).Length;
+                Log(L.T("下载完成 ") + Math.Round(size / 1048576.0, 1) + L.T("MB，开始覆盖…"));
+                string detail;
+                Updater.ApplyZip(tmp, root, out detail);
+                Log(L.T("更新完成：") + detail + L.T("（配置类旧文件已备份 .bak-时间）"));
+                Log(L.T(L.T("更新到 ")) + latestTag + "，重启游戏/启动器后生效。");
+            }
+            catch (Exception ex)
+            {
+                Log(L.T("更新失败：") + ex.Message);
+            }
+            finally
+            {
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate { btnCheck.Enabled = true; btnLocalZip.Enabled = true; });
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+
+    void LocalZip()
+    {
+        using (OpenFileDialog ofd = new OpenFileDialog())
+        {
+            ofd.Filter = "Larp UPDATE 包 (*.zip)|*.zip|所有文件 (*.*)|*.*";
+            if (ofd.ShowDialog() != DialogResult.OK) return;
+            try
+            {
+                Log(L.T("开始用本机包覆盖：") + ofd.FileName);
+                string detail;
+                Updater.ApplyZip(ofd.FileName, root, out detail);
+                Log(L.T("更新完成：") + detail);
+                Log(L.T("重启游戏/启动器后生效。"));
+                lblLocal.Text = "本地版本：" + Updater.LocalVersion(root);
+            }
+            catch (Exception ex)
+            {
+                Log(L.T("更新失败：") + ex.Message);
+            }
+        }
+    }
+}
+class LauncherConfig
+{
+    public string GameDir = "";
+    public string LarpDir = "";
+    public string Lang = "zhCN";
+
+    public static string FilePath { get { return Path.Combine(LarpLauncher.ExeDir, "launcher.ini"); } }
+
+    public static LauncherConfig Load()
+    {
+        LauncherConfig c = new LauncherConfig();
+        try
+        {
+            if (File.Exists(FilePath))
+                foreach (string line in File.ReadAllLines(FilePath, Encoding.UTF8))
+                {
+                    int i = line.IndexOf('=');
+                    if (i <= 0) continue;
+                    string k = line.Substring(0, i).Trim().ToLowerInvariant();
+                    string v = line.Substring(i + 1).Trim();
+                    if (k == "game_dir") c.GameDir = v;
+                    else if (k == "larp_dir") c.LarpDir = v;
+                    else if (k == "lang") c.Lang = v;
+                }
+        }
+        catch { }
+        return c;
+    }
+
+    public void Save()
+    {
+        try
+        {
+            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine, new UTF8Encoding(false));
+        }
+        catch { }
+    }
+}
+class Btn
+{
+    public Rectangle Rect;
+    public string Text;
+    public int Id;
+    public bool Hover;
+    public bool Drawer;
+}
+
+class GtaForm : Form
+{
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14;
+
+    readonly List<Btn> buttons = new List<Btn>();
+    readonly TextBox logBox = new TextBox();
+    bool drawerOpen;
+    string status = L.T("就绪 · 配置自动写入 Larp 目录");
+    string localVer = "";
+    string latestTag = "";
+    string updateUrl = "";
+    bool updateAvailable;
+    string updateStatus = "正在检查更新…";
+    Rectangle drawerRect, logRect;
+    LauncherConfig cfg;
+
+    bool HasLarp { get { return Updater.IsLarpDir(LarpLauncher.Root); } }
+    bool HasGame { get { return Updater.IsGameDir(LarpLauncher.GameDir); } }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ReleaseCapture();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr hWnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, IntPtr dwExtraInfo);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern uint GetCurrentThreadId();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [System.Runtime.InteropServices.DllImport("imm32.dll")]
+    static extern IntPtr ImmAssociateContext(IntPtr hWnd, IntPtr hIMC);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern IntPtr LoadKeyboardLayout(string pwszKLID, uint Flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+    // 把窗口输入法切成英文并摘掉 IME 上下文（中文输入法会吃掉游戏按键）
+    static void ForceEnglishInput(IntPtr hwnd)
+    {
+        try
+        {
+            ImmAssociateContext(hwnd, IntPtr.Zero);
+            IntPtr en = LoadKeyboardLayout("00000409", 1);
+            if (en != IntPtr.Zero) PostMessage(hwnd, 0x0051, IntPtr.Zero, en); // WM_INPUTLANGCHANGEREQUEST
+        }
+        catch { }
+    }
+
+    static void ForceForeground(IntPtr hwnd)
+    {
+        try
+        {
+            IntPtr fg = GetForegroundWindow();
+            if (fg == hwnd) return;
+            uint pid;
+            uint fgThread = GetWindowThreadProcessId(fg, out pid);
+            uint cur = GetCurrentThreadId();
+            bool attached = fgThread != 0 && AttachThreadInput(cur, fgThread, true);
+            try
+            {
+                ShowWindow(hwnd, 9);
+                SetForegroundWindow(hwnd);
+            }
+            finally
+            {
+                if (attached) AttachThreadInput(cur, fgThread, false);
+            }
+        }
+        catch { }
+    }
+
+    static void TapKey(byte vk, int holdMs)
+    {
+        keybd_event(vk, 0, 0, IntPtr.Zero);
+        Thread.Sleep(holdMs);
+        keybd_event(vk, 0, 2, IntPtr.Zero);
+    }
+
+    static int TitleDraws(string title)
+    {
+        if (string.IsNullOrEmpty(title)) return -1;
+        int i = title.IndexOf(" draws/frame");
+        if (i <= 0) return -1;
+        int j = i - 1;
+        while (j >= 0 && (title[j] == ' ' || (title[j] >= '0' && title[j] <= '9'))) j--;
+        string num = title.Substring(j + 1, i - j - 1).Trim();
+        int v;
+        return int.TryParse(num, out v) ? v : -1;
+    }
+
+    public GtaForm(LauncherConfig launcherCfg)
+    {
+        cfg = launcherCfg;
+        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterScreen;
+        using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) LarpLauncher.K = Math.Max(1.0, g.DpiX / 96.0);
+        int W = LarpLauncher.S(1360), H = LarpLauncher.S(860);
+        ClientSize = new Size(W, H);
+        Text = "Grand Theft Auto VI";
+        BackColor = Color.FromArgb(10, 10, 14);
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        try { using (GraphicsPath wpath = Round(new Rectangle(0, 0, W, H), LarpLauncher.S(14))) Region = new Region(wpath); } catch { }
+
+        drawerRect = new Rectangle(W - LarpLauncher.S(520), 0, LarpLauncher.S(520), H);
+        logRect = new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(560), LarpLauncher.S(456), H - LarpLauncher.S(560) - LarpLauncher.S(32));
+
+        // 主界面：左下角开始游戏
+        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(168), LarpLauncher.S(360), LarpLauncher.S(80)), Text = "开始游戏", Id = ID_PLAY });
+        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(84), LarpLauncher.S(44), LarpLauncher.S(44)), Text = "↻", Id = ID_RECHECK });
+        // 右上角：设置 / 最小化 / 关闭
+        int by = LarpLauncher.S(20), bh = LarpLauncher.S(38);
+        buttons.Add(new Btn { Rect = new Rectangle(W - LarpLauncher.S(188), by, LarpLauncher.S(88), bh), Text = "设置", Id = ID_DRAWER });
+        buttons.Add(new Btn { Rect = new Rectangle(W - LarpLauncher.S(94), by, LarpLauncher.S(36), bh), Text = "—", Id = ID_MIN });
+        buttons.Add(new Btn { Rect = new Rectangle(W - LarpLauncher.S(52), by, LarpLauncher.S(40), bh), Text = "✕", Id = ID_CLOSE });
+
+        // 抽屉内容
+        int dx = drawerRect.X + LarpLauncher.S(32);
+        int cw = drawerRect.Right - LarpLauncher.S(32) - LarpLauncher.S(92);
+        buttons.Add(new Btn { Rect = new Rectangle(cw, LarpLauncher.S(196), LarpLauncher.S(92), LarpLauncher.S(34)), Text = "选择", Id = ID_LARP, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(cw, LarpLauncher.S(280), LarpLauncher.S(92), LarpLauncher.S(34)), Text = "选择", Id = ID_GAME, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(360), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "导出配置", Id = ID_EXPORT, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(360), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "导入配置", Id = ID_IMPORT, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(418), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "使用说明", Id = ID_HELP, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(418), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "离线更新包", Id = ID_UPDATE, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "日志", Id = ID_LOG, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "语言", Id = ID_LANG, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120), LarpLauncher.S(26), LarpLauncher.S(88), LarpLauncher.S(36)), Text = "收起", Id = ID_SHEET, Drawer = true });
+
+        logBox.Multiline = true;
+        logBox.ReadOnly = true;
+        logBox.BorderStyle = BorderStyle.None;
+        logBox.BackColor = Color.FromArgb(22, 22, 30);
+        logBox.ForeColor = Color.Gainsboro;
+        logBox.Font = new Font("Consolas", 9f);
+        logBox.ScrollBars = ScrollBars.Vertical;
+        logBox.Visible = false;
+        logBox.SetBounds(logRect.X, logRect.Y, logRect.Width, logRect.Height);
+        Controls.Add(logBox);
+
+        RefreshUi();
+    }
+
+    void RefreshUi()
+    {
+        status = L.T("就绪 · 配置自动写入 Larp 目录");
+        if (HasLarp)
+        {
+            localVer = Updater.LocalVersion(LarpLauncher.Root);
+            updateAvailable = false;
+            updateStatus = L.T("本地版本 ") + localVer + L.T(" · 检查更新中…");
+            Thread uc = new Thread(CheckUpdatesThread);
+            uc.IsBackground = true;
+            uc.Start();
+        }
+        else
+        {
+            localVer = "";
+            updateAvailable = false;
+            updateStatus = HasGame ? L.T("尚未安装 Larp —— 点「安装 Larp」联网安装") : L.T("尚未设置游戏路径 —— 点「配置游戏」");
+        }
+        Invalidate();
+    }
+
+    static bool VersionGreater(string remote, string local)
+    {
+        string[] a = remote.TrimStart('v', 'V').Split('.');
+        string[] b = local.TrimStart('v', 'V').Split('.');
+        int n = Math.Max(a.Length, b.Length);
+        for (int i = 0; i < n; i++)
+        {
+            int x = 0, y = 0;
+            if (i < a.Length) int.TryParse(a[i], out x);
+            if (i < b.Length) int.TryParse(b[i], out y);
+            if (x != y) return x > y;
+        }
+        return false;
+    }
+
+    void CheckUpdatesThread()
+    {
+        string st = "";
+        try
+        {
+            string packed = Updater.CheckLatest(LarpLauncher.Root);
+            string[] parts = packed.Split('|');
+            string tag = parts[0], asset = parts[1], url = parts[2], local = parts[3];
+            bool newer = VersionGreater(tag, local);
+            if (newer && url.Length > 0) st = L.T("本地版本 ") + local + L.T(" · 发现新版本 ") + tag + L.T("，可一键更新");
+            else if (newer) st = L.T("本地版本 ") + local + L.T(" · 发现 ") + tag + L.T("（无 UPDATE 包）");
+            else st = L.T("本地版本 ") + local + L.T(" · 已是最新");
+            BeginInvoke((MethodInvoker)delegate
+            {
+                localVer = local;
+                latestTag = tag;
+                updateUrl = url;
+                updateAvailable = newer && url.Length > 0;
+                updateStatus = st;
+                Invalidate();
+            });
+        }
+        catch
+        {
+            try { BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("本地版本 ") + localVer + L.T(" · 离线（检查更新失败）"); Invalidate(); }); } catch { }
+        }
+    }
+
+    void Recheck()
+    {
+        if (LarpLauncher.Busy) return;
+        if (!HasLarp) { ConfigureGame(); return; }
+        updateStatus = L.T("本地版本 ") + localVer + L.T(" · 检查更新中…");
+        Invalidate();
+        Thread t = new Thread(CheckUpdatesThread);
+        t.IsBackground = true;
+        t.Start();
+    }
+
+    void StartUpdate()
+    {
+        if (Process.GetProcessesByName("larp").Length > 0)
+        {
+            MessageBox.Show(L.T("游戏正在运行，请先退出游戏再更新。"), "Grand Theft Auto VI");
+            return;
+        }
+        string tag = latestTag, url = updateUrl;
+        LarpLauncher.Busy = true;
+        updateStatus = "正在下载 " + tag + " …";
+        Invalidate();
+        Thread t = new Thread(delegate ()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "larp-update-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".zip");
+            try
+            {
+                Updater.DownloadWithProgress(url, tmp, 180000, delegate (long got, long total)
+                {
+                    try
+                    {
+                        string pct = total > 0 ? " " + (got * 100 / total) + "%" : " " + Math.Round(got / 1048576.0, 1) + " MB";
+                        BeginInvoke((MethodInvoker)delegate { updateStatus = "正在下载 " + tag + "…" + pct; Invalidate(); });
+                    }
+                    catch { }
+                });
+                string detail;
+                Updater.ApplyZip(tmp, LarpLauncher.Root, out detail);
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    localVer = Updater.LocalVersion(LarpLauncher.Root);
+                    updateAvailable = false;
+                    LarpLauncher.Busy = false;
+                    updateStatus = L.T("已更新到 ") + tag + "（" + detail + L.T("），重启游戏生效");
+                    Invalidate();
+                    Log(L.T("已更新到 ") + tag + "：" + detail);
+                });
+            }
+            catch (Exception ex)
+            {
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    LarpLauncher.Busy = false;
+                    updateStatus = L.T("更新失败：") + ex.Message;
+                    Invalidate();
+                    MessageBox.Show(L.T("更新失败：") + ex.Message + "\n\n可以在「设置」里用「离线更新包」手动覆盖。", "Grand Theft Auto VI");
+                });
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+    static GraphicsPath Round(Rectangle r, int rad)
+    {
+        GraphicsPath p = new GraphicsPath();
+        int dd = Math.Max(2, rad * 2);
+        if (dd > r.Width) dd = r.Width;
+        if (dd > r.Height) dd = r.Height;
+        p.AddArc(r.X, r.Y, dd, dd, 180, 90);
+        p.AddArc(r.Right - dd, r.Y, dd, dd, 270, 90);
+        p.AddArc(r.Right - dd, r.Bottom - dd, dd, dd, 0, 90);
+        p.AddArc(r.X, r.Bottom - dd, dd, dd, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    static void FillRound(Graphics g, Rectangle r, int rad, Color c)
+    {
+        using (GraphicsPath p = Round(r, rad)) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, p);
+    }
+
+    static void StrokeRound(Graphics g, Rectangle r, int rad, Color c)
+    {
+        using (GraphicsPath p = Round(r, rad)) using (Pen pen = new Pen(c, 1f)) g.DrawPath(pen, p);
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e) { }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        int W = ClientSize.Width, H = ClientSize.Height;
+        g.Clear(Color.FromArgb(10, 10, 14));
+
+        if (LarpLauncher.Bg != null)
+        {
+            double sc = Math.Max((double)W / LarpLauncher.Bg.Width, (double)H / LarpLauncher.Bg.Height);
+            int iw = (int)(LarpLauncher.Bg.Width * sc), ih = (int)(LarpLauncher.Bg.Height * sc);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(LarpLauncher.Bg, (W - iw) / 2, (H - ih) / 2, iw, ih);
+        }
+        using (LinearGradientBrush br = new LinearGradientBrush(new Rectangle(0, 0, Math.Max(2, (int)(W * 0.62)), Math.Max(2, H)),
+            Color.FromArgb(225, 6, 6, 11), Color.FromArgb(0, 6, 6, 11), LinearGradientMode.Horizontal))
+            g.FillRectangle(br, 0, 0, (int)(W * 0.62), H);
+        int gh = (int)(H * 0.32);
+        using (LinearGradientBrush br2 = new LinearGradientBrush(new Rectangle(0, H - gh, W, Math.Max(2, gh)),
+            Color.FromArgb(0, 0, 0, 0), Color.FromArgb(200, 0, 0, 0), LinearGradientMode.Vertical))
+            g.FillRectangle(br2, 0, H - gh, W, gh);
+
+        // 标志 + 标题
+        if (LarpLauncher.Logo != null)
+        {
+            int bx = LarpLauncher.S(40), byy = LarpLauncher.S(36), bs = LarpLauncher.S(84);
+            using (GraphicsPath clip = Round(new Rectangle(bx, byy, bs, bs), LarpLauncher.S(16)))
+            {
+                g.SetClip(clip);
+                g.DrawImage(LarpLauncher.Logo, bx, byy, bs, bs);
+                g.ResetClip();
+            }
+        }
+        TextRenderer.DrawText(g, "GRAND THEFT AUTO VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Point(LarpLauncher.S(142), LarpLauncher.S(40)), Color.White);
+        string lv = (localVer ?? "").TrimStart('v', 'V');
+        string subLine = L.T("Larp 社区增强版") + (lv.Length > 0 ? " v" + lv : "") + L.T(" · 画面已调优 · 手柄优先");
+        TextRenderer.DrawText(g, subLine, new Font("Microsoft YaHei UI", 10.5f), new Point(LarpLauncher.S(144), LarpLauncher.S(92)), Color.FromArgb(235, 236, 238, 245));
+
+
+        // 未配置提示
+        if (!HasGame)
+            TextRenderer.DrawText(g, L.T("未设置游戏路径 —— 点左下角「配置游戏」选择游戏根目录"), new Font("Microsoft YaHei UI", 9.5f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(240)), Color.FromArgb(255, 196, 90));
+        else if (!HasLarp)
+            TextRenderer.DrawText(g, L.T("已设置游戏，但没有 Larp —— 点左下角「安装 Larp」联网安装，或在设置里选择已有目录"), new Font("Microsoft YaHei UI", 9.5f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(240)), Color.FromArgb(255, 196, 90));
+
+        // 状态（左下按钮上方）
+        TextRenderer.DrawText(g, L.T(status), new Font("Microsoft YaHei UI", 10f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(206)), Color.FromArgb(235, 210, 212, 224));
+        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9.5f), new Point(LarpLauncher.S(98), H - LarpLauncher.S(72)), Color.FromArgb(225, 210, 214, 226));
+
+        // 底部提示（右下角）
+        string hint = L.T("F10 游戏内菜单 · F9 帧率面板 · 地图鼠标已关");
+        Size hs = TextRenderer.MeasureText(hint, new Font("Microsoft YaHei UI", 9f));
+        TextRenderer.DrawText(g, hint, new Font("Microsoft YaHei UI", 9f), new Point(W - LarpLauncher.S(40) - hs.Width, H - LarpLauncher.S(40)), Color.FromArgb(180, 165, 168, 182));
+
+        if (!drawerOpen) { foreach (Btn b in buttons) if (!b.Drawer) PaintButton(g, b); return; }
+
+        // 抽屉
+        using (LinearGradientBrush br = new LinearGradientBrush(drawerRect, Color.FromArgb(248, 10, 10, 15), Color.FromArgb(238, 14, 14, 20), LinearGradientMode.Horizontal))
+            g.FillRectangle(br, drawerRect);
+        using (Pen p = new Pen(Color.FromArgb(80, 255, 255, 255), 1f)) g.DrawLine(p, drawerRect.X, drawerRect.Y, drawerRect.X, drawerRect.Bottom);
+
+        int dx = drawerRect.X + LarpLauncher.S(32);
+        TextRenderer.DrawText(g, L.T("设置"), new Font("Microsoft YaHei UI", 20f, FontStyle.Bold), new Point(dx, LarpLauncher.S(34)), Color.White);
+        TextRenderer.DrawText(g, L.T("Grand Theft Auto VI · Larp 启动器"), new Font("Microsoft YaHei UI", 9.5f), new Point(dx, LarpLauncher.S(78)), Color.FromArgb(190, 185, 190, 205));
+
+        TextRenderer.DrawText(g, L.T("LARP 目录"), new Font("Microsoft YaHei UI", 9.5f), new Point(dx, LarpLauncher.S(160)), Color.FromArgb(215, 175, 180, 195));
+        TextRenderer.DrawText(g, LarpLauncher.Root, new Font("Microsoft YaHei UI", 10.5f), new Rectangle(dx, LarpLauncher.S(184), LarpLauncher.S(340), LarpLauncher.S(28)), Color.White,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+        TextRenderer.DrawText(g, L.T("游戏目录"), new Font("Microsoft YaHei UI", 9.5f), new Point(dx, LarpLauncher.S(244)), Color.FromArgb(215, 175, 180, 195));
+        TextRenderer.DrawText(g, LarpLauncher.GameDir == null ? L.T("（未指定，点右侧选择）") : LarpLauncher.GameDir, new Font("Microsoft YaHei UI", 10.5f), new Rectangle(dx, LarpLauncher.S(268), LarpLauncher.S(340), LarpLauncher.S(28)), Color.White,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+        if (logVisible)
+        {
+            FillRound(g, logRect, LarpLauncher.S(12), Color.FromArgb(240, 18, 18, 25));
+            StrokeRound(g, logRect, LarpLauncher.S(12), Color.FromArgb(60, 255, 255, 255));
+        }
+
+        foreach (Btn b in buttons)
+        {
+            if (b.Id == ID_MIN || b.Id == ID_CLOSE || b.Id == ID_DRAWER) continue;
+            PaintButton(g, b);
+        }
+    }
+
+    void PaintButton(Graphics g, Btn b)
+    {
+        if (b.Id == ID_RECHECK && !HasLarp) return;
+        Rectangle r = b.Rect;
+        bool primary = b.Id == ID_PLAY;
+        bool danger = b.Id == ID_CLOSE;
+        bool topRight = b.Id == ID_MIN || b.Id == ID_CLOSE || b.Id == ID_DRAWER;
+        int rad = LarpLauncher.S(primary ? 20 : (topRight ? 10 : 12));
+        bool needConfig = primary && !HasGame;
+        bool needInstall = primary && HasGame && !HasLarp;
+        bool asUpdate = primary && HasLarp && updateAvailable && !LarpLauncher.Busy;
+        string label = b.Text;
+        if (b.Id == ID_LANG) label = L.T("语言") + ": " + L.LangName;
+        if (primary)
+        {
+            if (needConfig) label = L.T("配置游戏");
+            else if (needInstall) label = L.T("安装 Larp");
+            else if (asUpdate) label = L.T(L.T("更新到 ")) + latestTag;
+        }
+        Color fill;
+        if (primary)
+        {
+            if (needConfig) fill = b.Hover ? Color.FromArgb(120, 170, 255) : Color.FromArgb(70, 130, 235);
+            else if (needInstall || asUpdate) fill = b.Hover ? Color.FromArgb(255, 200, 90) : Color.FromArgb(255, 168, 40);
+            else fill = b.Hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111);
+        }
+        else if (topRight) fill = b.Hover ? (danger ? Color.FromArgb(160, 220, 40, 70) : Color.FromArgb(95, 255, 255, 255)) : Color.Transparent;
+        else if (b.Id == ID_RECHECK) fill = Color.Transparent;
+        else fill = b.Hover ? Color.FromArgb(250, 255, 45, 111) : Color.FromArgb(230, 54, 54, 72);
+        if (fill.A > 0) FillRound(g, r, rad, fill);
+        if (!primary && !topRight && fill.A > 0) StrokeRound(g, r, rad, Color.FromArgb(70, 255, 255, 255));
+        if (b.Id == ID_RECHECK)
+        {
+            if (!HasLarp) return;
+            Rectangle cr = b.Rect;
+            if (b.Hover || updateAvailable)
+            {
+                Color cf = updateAvailable ? Color.FromArgb(140, 255, 168, 40) : Color.FromArgb(110, 255, 255, 255);
+                using (SolidBrush sb = new SolidBrush(cf)) g.FillEllipse(sb, cr);
+            }
+            using (Font f2 = new Font("Segoe UI Symbol", 13f))
+            {
+                TextRenderer.DrawText(g, "↻", f2, new Rectangle(cr.X + 1, cr.Y + 2, cr.Width, cr.Height), Color.FromArgb(150, 0, 0, 0), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(g, "↻", f2, cr, updateAvailable ? Color.FromArgb(255, 200, 90) : Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
+            return;
+        }
+
+        Font f = primary ? new Font("Microsoft YaHei UI", 20f, FontStyle.Bold)
+                         : (topRight ? new Font("Segoe UI", 10f) : new Font("Microsoft YaHei UI", 10.5f));
+        Color tc = primary || topRight ? Color.White : Color.FromArgb(240, 238, 240, 246);
+        if (topRight)
+            TextRenderer.DrawText(g, label, f, new Rectangle(r.X + 1, r.Y + 2, r.Width, r.Height), Color.FromArgb(160, 0, 0, 0), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        TextRenderer.DrawText(g, L.T(label), f, r, tc, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+    }
+
+    Btn Hit(Point p)
+    {
+        foreach (Btn b in buttons)
+        {
+            if (b.Drawer && !drawerOpen) continue;
+            if (!drawerOpen && (b.Id == ID_SHEET)) continue;
+            if (drawerOpen && (b.Id == ID_MIN || b.Id == ID_CLOSE || b.Id == ID_DRAWER)) continue;
+            if (b.Id == ID_LOG && !logVisible) continue;
+            if (b.Id == ID_RECHECK && !HasLarp) continue;
+            if (b.Rect.Contains(p)) return b;
+        }
+        return null;
+    }
+
+    bool logVisible;
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        bool any = false;
+        foreach (Btn b in buttons)
+        {
+            bool vis = !b.Drawer || drawerOpen;
+            bool h = vis && b.Rect.Contains(e.Location);
+            if (h != b.Hover) { b.Hover = h; Invalidate(b.Rect); }
+            any |= h;
+        }
+        Cursor = any ? Cursors.Hand : Cursors.Default;
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) return;
+        if (Hit(e.Location) == null)
+        {
+            ReleaseCapture();
+            SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero);
+        }
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button != MouseButtons.Left) return;
+        Btn b = Hit(e.Location);
+        if (b == null)
+        {
+            if (drawerOpen && !drawerRect.Contains(e.Location)) { drawerOpen = false; logBox.Visible = false; Invalidate(); }
+            return;
+        }
+        HandleClick(b.Id);
+    }
+
+    void HandleClick(int id)
+    {
+        switch (id)
+        {
+            case ID_PLAY:
+                if (LarpLauncher.Busy) break;
+                if (!HasGame) ConfigureGame();
+                else if (!HasLarp) InstallLarp();
+                else if (updateAvailable) StartUpdate();
+                else StartGame();
+                break;
+            case ID_LARP: SelectLarp(); break;
+            case ID_GAME: SelectGame(); break;
+            case ID_EXPORT: DoExport(); break;
+            case ID_IMPORT: DoImport(); break;
+            case ID_HELP: DoHelp(); break;
+            case ID_LOG: ToggleLog(); break;
+            case ID_UPDATE: new UpdateDialog(LarpLauncher.Root).ShowDialog(this); break;
+            case ID_RECHECK: Recheck(); break;
+            case ID_LANG: L.Next(); cfg.Lang = L.Tag; cfg.Save(); RefreshUi(); Invalidate(); break;
+            case ID_SHEET: drawerOpen = false; logBox.Visible = false; Invalidate(); break;
+            case ID_DRAWER: drawerOpen = !drawerOpen; if (!drawerOpen) logBox.Visible = false; Invalidate(); break;
+            case ID_MIN: WindowState = FormWindowState.Minimized; break;
+            case ID_CLOSE:
+                if (LarpLauncher.Busy) { MessageBox.Show("游戏运行中，先退出游戏。", "Grand Theft Auto VI"); return; }
+                Close(); break;
+        }
+    }
+
+    void ToggleLog()
+    {
+        logVisible = !logVisible;
+        logBox.Visible = logVisible;
+        if (logVisible) { logBox.BringToFront(); }
+        Invalidate();
+    }
+
+    public void Log(string s)
+    {
+        status = s;
+        logBox.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + Environment.NewLine);
+        Invalidate();
+    }
+
+    void SelectLarp()
+    {
+        using (FolderBrowserDialog fbd = new FolderBrowserDialog())
+        {
+            fbd.Description = L.T("选择 Larp 文件夹（里面有 bin\\larp.exe 的那个）");
+            fbd.ShowNewFolderButton = false;
+            if (fbd.ShowDialog() != DialogResult.OK) return;
+            string p = Path.GetFullPath(fbd.SelectedPath);
+            if (!File.Exists(Path.Combine(p, "bin", "larp.exe"))) { MessageBox.Show(L.T("这个文件夹里没有 bin\\larp.exe。"), "Grand Theft Auto VI"); return; }
+            LarpLauncher.Root = p;
+            cfg.LarpDir = p;
+            try { if (!string.Equals(p, LarpLauncher.ExeDir, StringComparison.OrdinalIgnoreCase)) File.WriteAllText(Path.Combine(LarpLauncher.ExeDir, "larp-dir.txt"), p, new UTF8Encoding(false)); } catch { }
+            LarpLauncher.GameDir = LarpLauncher.ResolveGame(p);
+            if (LarpLauncher.GameDir != null) cfg.GameDir = LarpLauncher.GameDir;
+            cfg.Save();
+            Log(L.T("Larp 目录已改为: ") + p);
+            RefreshUi();
+        }
+    }
+
+    void SelectGame()
+    {
+        using (FolderBrowserDialog fbd = new FolderBrowserDialog())
+        {
+            fbd.Description = L.T("选择游戏文件夹（里面有 game_scarlett_master.exe 的那个）");
+            fbd.ShowNewFolderButton = false;
+            if (fbd.ShowDialog() != DialogResult.OK) return;
+            string p = Path.GetFullPath(fbd.SelectedPath);
+            if (!File.Exists(Path.Combine(p, "game_scarlett_master.exe"))) { MessageBox.Show(L.T("这个文件夹里没有 game_scarlett_master.exe。"), "Grand Theft Auto VI"); return; }
+            LarpLauncher.GameDir = p;
+            cfg.GameDir = p;
+            if (HasLarp)
+            {
+                try { File.WriteAllText(Path.Combine(LarpLauncher.Root, "game-dir.txt"), p, new UTF8Encoding(false)); } catch { }
+            }
+            cfg.Save();
+            Log(L.T("游戏目录已设为: ") + p);
+            RefreshUi();
+        }
+    }
+
+    void DoExport()
+    {
+        if (LarpLauncher.Busy) return;
+        using (SaveFileDialog sfd = new SaveFileDialog())
+        {
+            sfd.Filter = "Larp 配置 (*.zip)|*.zip";
+            sfd.FileName = "larp-config-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".zip";
+            if (sfd.ShowDialog() != DialogResult.OK) return;
+            int n = LarpLauncher.ExportTo(sfd.FileName);
+            if (n < 0) MessageBox.Show(L.T("导出失败。"), "Grand Theft Auto VI");
+            else Log(L.T("已导出 ") + n + L.T("个配置文件: ") + sfd.FileName);
+        }
+    }
+
+    void DoImport()
+    {
+        if (LarpLauncher.Busy) return;
+        using (OpenFileDialog ofd = new OpenFileDialog())
+        {
+            ofd.Filter = "Larp 配置 (*.zip)|*.zip|所有文件 (*.*)|*.*";
+            if (ofd.ShowDialog() != DialogResult.OK) return;
+            int n = LarpLauncher.ImportFrom(ofd.FileName);
+            if (n < 0) MessageBox.Show(L.T("导入失败。"), "Grand Theft Auto VI");
+            else Log(L.T("已导入 ") + n + L.T("个配置文件（旧文件备份 .bak-时间），重启游戏生效。"));
+        }
+    }
+
+    void DoHelp()
+    {
+        MessageBox.Show(
+            L.T("开始游戏：按当前配置启动（首次会补齐画面配置、修 NVIDIA 着色器堆）。\n\n") +
+            L.T("设置抽屉里可：改 Larp/游戏目录、导出/导入配置、看日志。\n\n") +
+            L.T("导出：settings.ini（画面）+ controls.ini（按键鼠标）+ options.ini 打包 zip。\n") +
+            "导入：读取 zip 覆盖（旧文件自动备份），换电脑时用。\n\n" +
+            L.T("游戏内：F10 菜单，F9 帧率面板，F7 第一人称。地图鼠标已关，手柄优先。"),
+            L.T("使用说明"));
+    }
+
+    void ConfigureGame()
+    {
+        using (FolderBrowserDialog fbd = new FolderBrowserDialog())
+        {
+            fbd.Description = L.T("选择游戏根目录（里面有 game_scarlett_master.exe）");
+            fbd.ShowNewFolderButton = false;
+            if (fbd.ShowDialog() != DialogResult.OK) return;
+            string p = Path.GetFullPath(fbd.SelectedPath);
+            if (!Updater.IsGameDir(p)) { MessageBox.Show(L.T("这个文件夹里没有 game_scarlett_master.exe。"), "Grand Theft Auto VI"); return; }
+            LarpLauncher.GameDir = p;
+            cfg.GameDir = p;
+            cfg.Save();
+            Log(L.T("游戏目录已设为: ") + p);
+
+            string found = Updater.IsLarpDir(p) ? p : null;
+            if (found == null)
+            {
+                try { foreach (string dd in Directory.GetDirectories(p)) if (Updater.IsLarpDir(dd)) { found = dd; break; } } catch { }
+            }
+            if (found != null)
+            {
+                LarpLauncher.Root = found;
+                cfg.LarpDir = found;
+                cfg.Save();
+                Log("已找到 Larp: " + found);
+                RefreshUi();
+                return;
+            }
+
+            DialogResult r = MessageBox.Show(
+                L.T("游戏目录里没有找到 Larp（bin\\larp.exe）。\n\n") +
+                L.T("「是」：联网下载并安装 Larp（GitHub FULL 包，自动解压到游戏目录）\n") +
+                L.T("「否」：手动选择已有的 Larp 文件夹\n") +
+                L.T("「取消」：稍后再说"),
+                L.T("配置游戏"), MessageBoxButtons.YesNoCancel);
+            if (r == DialogResult.Yes) InstallLarp();
+            else if (r == DialogResult.No) SelectLarp();
+        }
+    }
+
+    void InstallLarp()
+    {
+        if (!HasGame) { ConfigureGame(); return; }
+        if (LarpLauncher.Busy) return;
+        if (MessageBox.Show(L.T("将从 GitHub 下载 Larp FULL 包并安装到：\n") + Path.Combine(LarpLauncher.GameDir, "Larp") + L.T("\n\n继续？（国内网络会自动走代理）"),
+            L.T("安装 Larp"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        LarpLauncher.Busy = true;
+        updateStatus = L.T("正在获取 Larp 最新版本…");
+        Invalidate();
+        Thread t = new Thread(delegate ()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "larp-full-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".zip");
+            try
+            {
+                string packed = Updater.CheckLatestFull();
+                string[] parts = packed.Split('|');
+                string tag = parts[0], name = parts[1], url = parts[2];
+                BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 Larp ") + tag + " …"; Invalidate(); });
+                Updater.DownloadWithProgress(url, tmp, 300000, delegate (long got, long total)
+                {
+                    try
+                    {
+                        string pct = total > 0 ? " " + (got * 100 / total) + "%" : " " + Math.Round(got / 1048576.0, 1) + " MB";
+                        BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 Larp ") + tag + "…" + pct; Invalidate(); });
+                    }
+                    catch { }
+                });
+                BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在解压安装 Larp…"); Invalidate(); });
+                string installed = Updater.InstallFull(tmp, LarpLauncher.GameDir);
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    LarpLauncher.Root = installed;
+                    cfg.LarpDir = installed;
+                    cfg.Save();
+                    LarpLauncher.Busy = false;
+                    Log(L.T("Larp 已安装到: ") + installed);
+                    RefreshUi();
+                });
+            }
+            catch (Exception ex)
+            {
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    LarpLauncher.Busy = false;
+                    updateStatus = L.T("安装失败：") + ex.Message;
+                    Invalidate();
+                    MessageBox.Show(L.T("安装 Larp 失败：") + ex.Message + L.T("\n\n可手动下载 FULL 包解压到游戏目录，再在设置里选择 Larp 目录。"), "Grand Theft Auto VI");
+                });
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+    public void StartGame()
+    {
+        if (LarpLauncher.GameDir == null || !File.Exists(Path.Combine(LarpLauncher.GameDir, "game_scarlett_master.exe")))
+        {
+            MessageBox.Show(L.T("还没有指定有效的游戏目录，请打开右上角「设置」选择。"), "Grand Theft Auto VI");
+            return;
+        }
+        LarpLauncher.Busy = true;
+        Invalidate();
+        WindowState = FormWindowState.Minimized;
+        Log(L.T("启动游戏…（F9 帧率面板，F10 设置）"));
+        Thread t = new Thread(delegate ()
+        {
+            int code = -1;
+            try
+            {
+                string logDir = Path.Combine(LarpLauncher.Root, "logs");
+                Directory.CreateDirectory(logDir);
+                string logFile = Path.Combine(logDir, "play.log");
+                var psi = new ProcessStartInfo(Path.Combine(LarpLauncher.Root, "bin", "larp.exe"),
+                    "run \"" + Path.Combine(LarpLauncher.GameDir, "game_scarlett_master.exe") + "\" --execute -- -skipToIIS");
+                psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.WorkingDirectory = LarpLauncher.Root;
+                psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
+                psi.StandardOutputEncoding = Encoding.UTF8; psi.StandardErrorEncoding = Encoding.UTF8;
+                psi.EnvironmentVariables["LARP_CACHE_DIR"] = Path.Combine(LarpLauncher.Root, "cache");
+                psi.EnvironmentVariables["LARP_DATA_DIR"] = Path.Combine(LarpLauncher.Root, "data");
+                psi.EnvironmentVariables["LARP_FRAME_RATE"] = "60";
+                psi.EnvironmentVariables["LARP_DLSS_PATH"] = Path.Combine(LarpLauncher.Root, "bin", "dlss");
+                psi.EnvironmentVariables["LARP_FSR_PATH"] = Path.Combine(LarpLauncher.Root, "bin", "fsr");
+                psi.EnvironmentVariables["LARP_DS_TRIGGERS"] = "1";
+                psi.EnvironmentVariables["LARP_PROMPTS"] = "auto";
+                psi.EnvironmentVariables["LARP_TRAINER"] = "1";
+                psi.EnvironmentVariables["LARP_PERF_OVERLAY"] = "on";
+                psi.EnvironmentVariables["LARP_MOUSE_CAMERA"] = "direct";
+
+
+                psi.EnvironmentVariables["LARP_MAP_MOUSE"] = "0";
+                using (var sw = new StreamWriter(logFile, false, new UTF8Encoding(false)))
+                using (Process p = new Process())
+                {
+                    p.StartInfo = psi;
+                    p.OutputDataReceived += delegate (object s, DataReceivedEventArgs de) { if (de.Data != null) { lock (sw) { sw.WriteLine(de.Data); } } };
+                    p.ErrorDataReceived += delegate (object s, DataReceivedEventArgs de) { if (de.Data != null) { lock (sw) { sw.WriteLine(de.Data); } } };
+                    p.Start();
+                    p.BeginOutputReadLine();
+                    p.BeginErrorReadLine();
+                    // 等游戏窗口出现 + 自动过“选择账户 [F] / PLAYER [Shift]”这一屏
+                    bool autopass = Environment.GetEnvironmentVariable("GTA_AUTOPASS") != "0";
+                    int tries = 0;
+                    for (int i = 0; i < 600; i++)
+                    {
+                        Thread.Sleep(500);
+                        try
+                        {
+                            Process[] ls = Process.GetProcessesByName("larp");
+                            if (ls.Length == 0) break;
+                            IntPtr wh = ls[0].MainWindowHandle;
+                            if (wh == IntPtr.Zero) continue;
+                            ForceForeground(wh);
+                            if (i < 60 || i % 10 == 0) ForceEnglishInput(wh);
+                            int draws = TitleDraws(ls[0].MainWindowTitle);
+                            if (draws > 200) break;
+                            if (autopass && draws > 0 && draws <= 20 && i % 6 == 0 && tries < 60)
+                            {
+                                TapKey(0x46, 130);      // F = 选择账户
+                                Thread.Sleep(900);
+                                TapKey(0x10, 280);      // Shift = PLAYER 确认
+                                tries++;
+                                if (tries % 5 == 0) Thread.Sleep(1200); // 偶尔多等一下
+                            }
+                        }
+                        catch { }
+                    }
+                    p.WaitForExit();
+                    code = p.ExitCode;
+                }
+            }
+            catch (Exception ex)
+            {
+                try { BeginInvoke((MethodInvoker)delegate { MessageBox.Show(L.T("启动失败: ") + ex.Message, "Grand Theft Auto VI"); }); } catch { }
+            }
+            try
+            {
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    LarpLauncher.Busy = false;
+                    WindowState = FormWindowState.Normal;
+                    Activate();
+                    Invalidate();
+                    Log(L.T("游戏已退出（exit code ") + code + "）");
+                });
+            }
+            catch { }
+        });
+        t.IsBackground = false;
+        t.Start();
+    }
+}

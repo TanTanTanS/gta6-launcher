@@ -1,0 +1,114 @@
+﻿开始游戏	開始遊戲	Play	Играть	Jouer	ゲーム開始
+配置游戏	設定遊戲	Set up game	Настроить игру	Configurer le jeu	ゲームを設定
+安装 Larp	安裝 Larp	Install Larp	Установить Larp	Installer Larp	Larp をインストール
+更新到 	更新至 	Update to 	Обновить до 	Mettre à jour vers 	更新先 
+设置	設定	Settings	Настройки	Paramètres	設定
+收起	收起	Close	Свернуть	Fermer	閉じる
+选择	選擇	Browse…	Выбрать	Parcourir…	選択
+导出配置	匯出設定	Export config	Экспорт настроек	Exporter la config	設定をエクスポート
+导入配置	匯入設定	Import config	Импорт настроек	Importer la config	設定をインポート
+使用说明	使用說明	Help	Справка	Aide	使い方
+日志	日誌	Log	Журнал	Journal	ログ
+离线更新包	離線更新包	Offline update	Офлайн-обновление	Mise à jour hors ligne	オフライン更新
+语言	語言	Language	Язык	Langue	言語
+就绪 · 配置自动写入 Larp 目录	就緒 · 設定自動寫入 Larp 目錄	Ready · settings are written to the Larp folder	Готово · настройки пишутся в папку Larp	Prêt · les réglages sont écrits dans le dossier Larp	準備完了 · 設定は Larp フォルダに自動保存
+本地版本 	本機版本 	Local version 	Локальная версия 	Version locale 	ローカル版 
+ · 检查更新中…	 · 檢查更新中…	 · checking for updates…	 · проверка обновлений…	 · recherche de mises à jour…	 · 更新を確認中…
+ · 已是最新	 · 已是最新	 · up to date	 · обновлений нет	 · à jour	 · 最新です
+ · 发现新版本 	 · 發現新版本 	 · new version found 	 · найдена новая версия 	 · nouvelle version 	 · 新しいバージョン 
+，可一键更新	，可一鍵更新	, one-click update	, обновление в один клик	, mise à jour en un clic	、ワンクリックで更新
+ · 发现 	 · 發現 	 · found 	 · найдено 	 · trouvé 	 · 見つかりました 
+（无 UPDATE 包）	（無 UPDATE 包）	(no UPDATE asset)	(нет пакета UPDATE)	(pas de paquet UPDATE)	（UPDATE パッケージなし）
+ · 离线（检查更新失败）	 · 離線（檢查更新失敗）	 · offline (update check failed)	 · офлайн (проверка не удалась)	 · hors ligne (échec de la vérification)	 · オフライン（更新確認に失敗）
+未设置游戏路径 —— 点左下角「配置游戏」选择游戏根目录	未設定遊戲路徑 —— 點左下角「設定遊戲」選擇遊戲根目錄	No game path — click "Set up game" (bottom left) to choose the game root folder	Путь к игре не задан — нажмите «Настроить игру» слева внизу	Chemin du jeu non défini — cliquez sur « Configurer le jeu » en bas à gauche	ゲームパスが未設定 — 左下の「ゲームを設定」でルートフォルダを選択
+已设置游戏，但没有 Larp —— 点左下角「安装 Larp」联网安装，或在设置里选择已有目录	已設定遊戲，但沒有 Larp —— 點左下角「安裝 Larp」連線安裝，或在設定裡選擇現有目錄	Game set, but Larp not found — click "Install Larp" or pick an existing folder in Settings	Игра задана, но Larp не найден — нажмите «Установить Larp» или укажите папку в настройках	Jeu défini, mais Larp absent — cliquez sur « Installer Larp » ou choisissez un dossier dans Réglages	ゲームは設定済みですが Larp がありません — 「Larp をインストール」を押すか設定でフォルダを選択
+尚未安装 Larp —— 点「安装 Larp」联网安装	尚未安裝 Larp —— 點「安裝 Larp」連線安裝	Larp is not installed — click "Install Larp"	Larp не установлен — нажмите «Установить Larp»	Larp n est pas installé — cliquez sur « Installer Larp »	Larp が未インストール — 「Larp をインストール」を押してください
+尚未设置游戏路径 —— 点「配置游戏」	尚未設定遊戲路徑 —— 點「設定遊戲」	No game path — click "Set up game"	Путь к игре не задан — нажмите «Настроить игру»	Chemin du jeu non défini — cliquez sur « Configurer le jeu »	ゲームパスが未設定 — 「ゲームを設定」を押してください
+F10 游戏内菜单 · F9 帧率面板 · 地图鼠标已关	F10 遊戲內選單 · F9 幀率面板 · 地圖滑鼠已關	F10 in-game menu · F9 FPS panel · map mouse off	F10 — меню в игре · F9 — панель FPS · мышь на карте отключена	F10 menu en jeu · F9 panneau FPS · souris carte désactivée	F10 ゲーム内メニュー · F9 フレームレート · マップのマウス無効
+Larp 社区增强版	Larp 社群增強版	Larp Community Enhanced	Larp Community Enhanced	Larp Community Enhanced	Larp Community Enhanced
+ · 画面已调优 · 手柄优先	 · 畫面已調校 · 手把優先	 · graphics tuned · gamepad-first	 · графика настроена · приоритет геймпада	 · graphismes optimisés · manette prioritaire	 · 画質調整済み · ゲームパッド優先
+LARP 目录	LARP 目錄	LARP folder	Папка LARP	Dossier LARP	LARP フォルダ
+游戏目录	遊戲目錄	Game folder	Папка игры	Dossier du jeu	ゲームフォルダ
+（未指定，点右侧选择）	（未指定，點右側選擇）	(not set — click Browse)	(не задано — нажмите «Выбрать»)	(non défini — cliquez sur Parcourir)	（未設定 — 「選択」を押してください）
+Grand Theft Auto VI · Larp 启动器	Grand Theft Auto VI · Larp 啟動器	Grand Theft Auto VI · Larp Launcher	Grand Theft Auto VI · Запуск Larp	Grand Theft Auto VI · Lanceur Larp	Grand Theft Auto VI · Larp ランチャー
+开始游戏：按当前配置启动（首次会补齐画面配置、修 NVIDIA 着色器堆）。{NL}{NL}	開始遊戲：依目前設定啟動（首次會補齊畫面設定、修正 NVIDIA 著色器堆）。{NL}{NL}	Play: start with the current settings (the first run fills in graphics settings and fixes the NVIDIA shader heap).{NL}{NL}	Играть: запуск с текущими настройками (при первом запуске применяются настройки графики и исправляется куча шейдеров NVIDIA).{NL}{NL}	Jouer : démarrer avec les réglages actuels (le premier lancement complète les réglages graphiques et corrige le tas de shaders NVIDIA).{NL}{NL}	ゲーム開始：現在の設定で起動します（初回は画質設定の補完と NVIDIA シェーダーヒープの修正を行います）。{NL}{NL}
+设置抽屉里可：改 Larp/游戏目录、导出/导入配置、看日志。{NL}{NL}	設定抽屜可：修改 Larp/遊戲目錄、匯出/匯入設定、查看日誌。{NL}{NL}	In the Settings drawer: change Larp/game folders, export/import config, view log.{NL}{NL}	В панели «Настройки»: изменить папки Larp/игры, экспорт/импорт настроек, журнал.{NL}{NL}	Dans le panneau Réglages : changer les dossiers Larp/jeu, exporter/importer la config, voir le journal.{NL}{NL}	設定パネルでは Larp/ゲームフォルダの変更、設定のエクスポート/インポート、ログの確認ができます。{NL}{NL}
+导出：settings.ini（画面）+ controls.ini（按键鼠标）+ options.ini 打包 zip。{NL}	匯出：settings.ini（畫面）+ controls.ini（按鍵滑鼠）+ options.ini 打包成 zip。{NL}	Export: packs settings.ini (graphics) + controls.ini (keys/mouse) + options.ini into a zip.{NL}	Экспорт: settings.ini (графика) + controls.ini (клавиши/мышь) + options.ini в zip.{NL}	Exporter : regroupe settings.ini (graphismes) + controls.ini (touches/souris) + options.ini dans un zip.{NL}	エクスポート：settings.ini（画質）+ controls.ini（キー/マウス）+ options.ini を zip にまとめます。{NL}
+导入：读取 zip 覆盖（旧文件自动备份），换电脑时用。{NL}	匯入：讀取 zip 覆蓋（舊檔自動備份），換電腦時用。{NL}	Import: read a zip and overwrite (old files backed up automatically). Use when switching PCs.{NL}	Импорт: читает zip и перезаписывает файлы (старые копируются в .bak). Для переноса на другой ПК.{NL}	Importer : lit un zip et écrase les fichiers (anciens sauvegardés). Utile pour changer de PC.{NL}	インポート：zip を読み込んで上書き（旧ファイルは自動バックアップ）。PC 移行時に使います。{NL}
+游戏内：F10 菜单，F9 帧率面板，F7 第一人称。地图鼠标已关，手柄优先。	遊戲內：F10 選單，F9 幀率面板，F7 第一人稱。地圖滑鼠已關，手把優先。	In game: F10 menu, F9 FPS panel, F7 first person. Map mouse off, gamepad-first.	В игре: F10 — меню, F9 — панель FPS, F7 — вид от первого лица. Мышь на карте отключена, приоритет геймпада.	En jeu : F10 menu, F9 panneau FPS, F7 vue subjective. Souris carte désactivée, manette prioritaire.	ゲーム内：F10 メニュー、F9 フレームレート、F7 一人称。マップのマウス無効、ゲームパッド優先。
+选择 Larp 文件夹（里面有 bin\larp.exe 的那个）	選擇 Larp 資料夾（裡面有 bin\larp.exe 的那個）	Choose the Larp folder (the one containing bin\larp.exe)	Выберите папку Larp (в ней должен быть bin\larp.exe)	Choisissez le dossier Larp (contenant bin\larp.exe)	Larp フォルダを選択（bin\larp.exe のあるフォルダ）
+选择游戏根目录（里面有 game_scarlett_master.exe）	選擇遊戲根目錄（裡面有 game_scarlett_master.exe）	Choose the game root folder (containing game_scarlett_master.exe)	Выберите корневую папку игры (с game_scarlett_master.exe)	Choisissez le dossier racine du jeu (avec game_scarlett_master.exe)	ゲームのルートフォルダを選択（game_scarlett_master.exe のあるフォルダ）
+选择游戏文件夹（里面有 game_scarlett_master.exe 的那个）	選擇遊戲資料夾（裡面有 game_scarlett_master.exe 的那個）	Choose the game folder (containing game_scarlett_master.exe)	Выберите папку игры (с game_scarlett_master.exe)	Choisissez le dossier du jeu (avec game_scarlett_master.exe)	ゲームフォルダを選択（game_scarlett_master.exe のあるフォルダ）
+这个文件夹里没有 bin\larp.exe。	這個資料夾裡沒有 bin\larp.exe。	This folder has no bin\larp.exe.	В этой папке нет bin\larp.exe.	Ce dossier ne contient pas bin\larp.exe.	このフォルダに bin\larp.exe がありません。
+这个文件夹里没有 game_scarlett_master.exe。	這個資料夾裡沒有 game_scarlett_master.exe。	This folder has no game_scarlett_master.exe.	В этой папке нет game_scarlett_master.exe.	Ce dossier ne contient pas game_scarlett_master.exe.	このフォルダに game_scarlett_master.exe がありません。
+游戏目录已设为: 	遊戲目錄已設為: 	Game folder set to: 	Папка игры: 	Dossier du jeu : 	ゲームフォルダを設定: 
+Larp 目录已改为: 	Larp 目錄已改為: 	Larp folder changed to: 	Папка Larp изменена на: 	Dossier Larp changé en : 	Larp フォルダを変更: 
+游戏目录里没有找到 Larp（bin\larp.exe）。{NL}{NL}	遊戲目錄裡沒有找到 Larp（bin\larp.exe）。{NL}{NL}	Larp (bin\larp.exe) was not found in the game folder.{NL}{NL}	Larp (bin\larp.exe) не найден в папке игры.{NL}{NL}	Larp (bin\larp.exe) introuvable dans le dossier du jeu.{NL}{NL}	ゲームフォルダに Larp（bin\larp.exe）が見つかりません。{NL}{NL}
+「是」：联网下载并安装 Larp（GitHub FULL 包，自动解压到游戏目录）{NL}	「是」：連線下載並安裝 Larp（GitHub FULL 包，自動解壓縮到遊戲目錄）{NL}	Yes: download and install Larp online (GitHub FULL package, auto-extracted into the game folder){NL}	Да: скачать и установить Larp из сети (пакет FULL с GitHub, автоматически распаковывается в папку игры){NL}	Oui : télécharger et installer Larp en ligne (paquet FULL GitHub, extrait dans le dossier du jeu){NL}	はい：Larp をオンラインでダウンロードしてインストール（GitHub FULL パッケージをゲームフォルダへ自動解凍）{NL}
+「否」：手动选择已有的 Larp 文件夹{NL}	「否」：手動選擇現有的 Larp 資料夾{NL}	No: pick an existing Larp folder manually{NL}	Нет: выбрать существующую папку Larp вручную{NL}	Non : choisir un dossier Larp existant{NL}	いいえ：既存の Larp フォルダを手動で選択{NL}
+「取消」：稍后再说	「取消」：稍後再說	Cancel: later	Отмена: позже	Annuler : plus tard	キャンセル：後で
+将从 GitHub 下载 Larp FULL 包并安装到：{NL}	將從 GitHub 下載 Larp FULL 包並安裝到：{NL}	Will download the Larp FULL package from GitHub and install it to:{NL}	Будет скачан пакет Larp FULL с GitHub и установлен в:{NL}	Le paquet Larp FULL sera téléchargé depuis GitHub et installé dans :{NL}	GitHub から Larp FULL パッケージをダウンロードして次にインストールします:{NL}
+{NL}{NL}继续？（国内网络会自动走代理）	{NL}{NL}繼續？（國內網路會自動走代理）	{NL}{NL}Continue? (a proxy is used automatically in mainland China)	{NL}{NL}Продолжить? (в Китае автоматически используется прокси)	{NL}{NL}Continuer ? (proxy automatique en Chine)	{NL}{NL}続行しますか？（中国本土では自動的にプロキシを使用）
+正在获取 Larp 最新版本…	正在取得 Larp 最新版本…	Getting the latest Larp version…	Получение последней версии Larp…	Obtention de la dernière version de Larp…	Larp の最新版を取得中…
+正在下载 Larp 	正在下載 Larp 	Downloading Larp 	Скачивание Larp 	Téléchargement de Larp 	Larp をダウンロード中 
+正在解压安装 Larp…	正在解壓縮安裝 Larp…	Extracting and installing Larp…	Распаковка и установка Larp…	Extraction et installation de Larp…	Larp を解凍してインストール中…
+Larp 已安装到: 	Larp 已安裝到: 	Larp installed to: 	Larp установлен в: 	Larp installé dans : 	Larp をインストールしました: 
+安装失败：	安裝失敗：	Install failed: 	Ошибка установки: 	Échec de l installation : 	インストール失敗：
+安装 Larp 失败：	安裝 Larp 失敗：	Failed to install Larp: 	Не удалось установить Larp: 	Échec de l installation de Larp : 	Larp のインストールに失敗:
+{NL}{NL}可手动下载 FULL 包解压到游戏目录，再在设置里选择 Larp 目录。	{NL}{NL}可手動下載 FULL 包解壓縮到遊戲目錄，再在設定裡選擇 Larp 目錄。	{NL}{NL}You can also download the FULL package manually, extract it into the game folder and pick the Larp folder in Settings.	{NL}{NL}Можно вручную скачать пакет FULL, распаковать его в папку игры и указать папку Larp в настройках.	{NL}{NL}Vous pouvez aussi télécharger le paquet FULL, l extraire dans le dossier du jeu et choisir le dossier Larp dans Réglages.	{NL}{NL}FULL パッケージを手動でダウンロードしてゲームフォルダに解凍し、設定で Larp フォルダを選択することもできます。
+游戏正在运行，请先退出游戏。	遊戲正在執行，請先退出遊戲。	The game is running — please quit it first.	Игра запущена — сначала закройте её.	Le jeu est en cours d exécution — quittez-le d abord.	ゲームが実行中です。先に終了してください。
+游戏正在运行，请先退出游戏再更新。	遊戲正在執行，請先退出遊戲再更新。	The game is running — quit it before updating.	Игра запущена — закройте её перед обновлением.	Le jeu est en cours — quittez-le avant la mise à jour.	ゲームが実行中です。終了してから更新してください。
+游戏正在运行，请先退出游戏再更新（bin\larp.exe 被占用无法覆盖）。	遊戲正在執行，請先退出遊戲再更新（bin\larp.exe 被佔用無法覆蓋）。	The game is running — quit it before updating (bin\larp.exe is locked).	Игра запущена — закройте её перед обновлением (bin\larp.exe занят).	Le jeu est en cours — quittez-le avant la mise à jour (bin\larp.exe verrouillé).	ゲームが実行中です。終了してから更新してください（bin\larp.exe が使用中）。
+还没有指定有效的游戏目录，请打开右上角「设置」选择。	尚未指定有效的遊戲目錄，請開啟右上角「設定」選擇。	No valid game folder is set. Open Settings (top right) to choose one.	Не задана папка игры. Откройте «Настройки» справа вверху.	Aucun dossier de jeu valide. Ouvrez Réglages (en haut à droite).	有効なゲームフォルダが未設定です。右上の「設定」で選択してください。
+启动游戏…（F9 帧率面板，F10 设置）	啟動遊戲…（F9 幀率面板，F10 設定）	Starting game… (F9 FPS panel, F10 settings)	Запуск игры… (F9 — панель FPS, F10 — настройки)	Lancement du jeu… (F9 panneau FPS, F10 réglages)	ゲームを起動中…（F9 フレームレート、F10 設定）
+游戏已退出（exit code 	遊戲已結束（exit code 	Game exited (exit code 	Игра завершилась (exit code 	Jeu terminé (exit code 	ゲーム終了（exit code 
+启动失败: 	啟動失敗: 	Launch failed: 	Ошибка запуска: 	Échec du lancement : 	起動失敗: 
+已导出 	已匯出 	Exported 	Экспортировано 	Exporté 	エクスポートしました 
+个配置文件: 	個設定檔: 	config files: 	файлов настроек: 	fichiers de config : 	個の設定ファイル: 
+导出失败。	匯出失敗。	Export failed.	Ошибка экспорта.	Échec de l export.	エクスポートに失敗しました。
+已导入 	已匯入 	Imported 	Импортировано 	Importé 	インポートしました 
+个配置文件（旧文件备份 .bak-时间），重启游戏生效。	個設定檔（舊檔備份 .bak-時間），重新啟動遊戲生效。	config files (old files backed up as .bak-time). Restart the game to apply.	файлов настроек (старые сохранены как .bak-время). Перезапустите игру.	fichiers de config (anciens sauvegardés en .bak-temps). Redémarrez le jeu.	個の設定ファイル（旧ファイルは .bak-時刻でバックアップ）。ゲームを再起動すると反映されます。
+导入失败。	匯入失敗。	Import failed.	Ошибка импорта.	Échec de l import.	インポートに失敗しました。
+已覆盖 	已覆蓋 	Overwrote 	Перезаписано 	Écrasé 	上書きしました 
+个文件	個檔案	files	файлов	fichiers	個のファイル
+更新包里没有 bin\larp.exe，可能不是完整的 Larp UPDATE 包。	更新包裡沒有 bin\larp.exe，可能不是完整的 Larp UPDATE 包。	The package has no bin\larp.exe — it may not be a complete Larp UPDATE package.	В пакете нет bin\larp.exe — возможно, это не полный пакет Larp UPDATE.	Le paquet ne contient pas bin\larp.exe — ce n est peut-être pas un paquet Larp UPDATE complet.	パッケージに bin\larp.exe がありません。完全な Larp UPDATE パッケージではない可能性があります。
+更新完成：	更新完成：	Update complete: 	Обновление завершено: 	Mise à jour terminée : 	更新完了：
+已更新到 	已更新至 	Updated to 	Обновлено до 	Mis à jour vers 	更新しました: 
+（配置类旧文件已备份 .bak-时间）	（設定類舊檔已備份 .bak-時間）	(old config files backed up as .bak-time)	(старые файлы настроек сохранены как .bak-время)	(anciens fichiers de config sauvegardés en .bak-temps)	（旧設定ファイルは .bak-時刻でバックアップ済み）
+），重启游戏生效	），重新啟動遊戲生效	). Restart the game to apply.	). Перезапустите игру.	). Redémarrez le jeu.	）。ゲームを再起動すると反映されます。
+更新 Larp	更新 Larp	Update Larp	Обновление Larp	Mettre à jour Larp	Larp を更新
+本地版本：	本機版本：	Local version: 	Локальная версия: 	Version locale : 	ローカル版：
+最新版本：未检查	最新版本：未檢查	Latest version: not checked	Последняя версия: не проверялась	Dernière version : non vérifiée	最新版：未確認
+最新版本：	最新版本：	Latest version: 	Последняя версия: 	Dernière version : 	最新版：
+检查更新	檢查更新	Check for updates	Проверить обновления	Vérifier les mises à jour	更新を確認
+下载并安装	下載並安裝	Download and install	Скачать и установить	Télécharger et installer	ダウンロードしてインストール
+选择本机 UPDATE 包…	選擇本機 UPDATE 包…	Choose local UPDATE package…	Выбрать локальный пакет UPDATE…	Choisir un paquet UPDATE local…	ローカルの UPDATE パッケージを選択…
+关闭	關閉	Close	Закрыть	Fermer	閉じる
+国内网络会自动尝试 GitHub 代理：gh-proxy.com / ghproxy.net / ghfast.top	國內網路會自動嘗試 GitHub 代理：gh-proxy.com / ghproxy.net / ghfast.top	A GitHub proxy is tried automatically in mainland China: gh-proxy.com / ghproxy.net / ghfast.top	В Китае автоматически пробуются прокси GitHub: gh-proxy.com / ghproxy.net / ghfast.top	Un proxy GitHub est essayé automatiquement en Chine : gh-proxy.com / ghproxy.net / ghfast.top	中国本土では GitHub プロキシを自動試行：gh-proxy.com / ghproxy.net / ghfast.top
+也可以从浏览器/网盘下载 Larp 的 UPDATE zip，再用左边「选择本机 UPDATE 包」离线覆盖。	也可以從瀏覽器/網盤下載 Larp 的 UPDATE zip，再用左邊「選擇本機 UPDATE 包」離線覆蓋。	You can also download the Larp UPDATE zip in a browser or cloud drive and apply it with "Choose local UPDATE package".	Можно также скачать zip UPDATE через браузер или облако и применить его кнопкой «Выбрать локальный пакет UPDATE».	Vous pouvez aussi télécharger le zip UPDATE dans un navigateur ou le cloud puis l appliquer avec « Choisir un paquet UPDATE local ».	ブラウザやクラウドから Larp の UPDATE zip をダウンロードし、「ローカルの UPDATE パッケージを選択」で適用することもできます。
+正在检查 github.com/larpcity/larp 最新 release …	正在檢查 github.com/larpcity/larp 最新 release …	Checking the latest release of github.com/larpcity/larp …	Проверка последнего релиза github.com/larpcity/larp …	Vérification de la dernière version de github.com/larpcity/larp …	github.com/larpcity/larp の最新リリースを確認中…
+（未找到 UPDATE zip 资产）	（未找到 UPDATE zip 資產）	(no UPDATE zip asset found)	(пакет UPDATE zip не найден)	(aucune archive UPDATE trouvée)	（UPDATE zip アセットが見つかりません）
+当前已是最新版本（	目前已是最新版本（	Already up to date (	Уже установлена последняя версия (	Déjà à jour (	既に最新版です（
+发现新版本 	發現新版本 	New version found: 	Найдена новая версия: 	Nouvelle version trouvée : 	新しいバージョンが見つかりました: 
+（本地 	（本機 	(local 	(локально 	(local 	（ローカル 
+），点「下载并安装」。	），點「下載並安裝」。	) — click "Download and install".	) — нажмите «Скачать и установить».	) — cliquez sur « Télécharger et installer ».	）。「ダウンロードしてインストール」を押してください。
+，但该 release 里没有 UPDATE zip。	，但該 release 裡沒有 UPDATE zip。	, but this release has no UPDATE zip.	, но в этом релизе нет UPDATE zip.	, mais cette version n a pas d archive UPDATE.	。ただしこのリリースには UPDATE zip がありません。
+检查失败：	檢查失敗：	Check failed: 	Ошибка проверки: 	Échec de la vérification : 	確認に失敗：
+开始下载：	開始下載：	Downloading: 	Скачивание: 	Téléchargement : 	ダウンロード開始：
+下载中（大文件可能需要几分钟）…	下載中（大檔案可能需要幾分鐘）…	Downloading (large files may take a few minutes)…	Скачивание (большие файлы могут занять несколько минут)…	Téléchargement (les gros fichiers peuvent prendre quelques minutes)…	ダウンロード中（大きなファイルは数分かかることがあります）…
+下载完成 	下載完成 	Downloaded 	Загружено 	Téléchargé 	ダウンロード完了 
+MB，开始覆盖…	MB，開始覆蓋…	MB, applying…	МБ, применяю…	Mo, application…	MB、適用中…
+更新到 	更新至 	Updated to 	Обновлено до 	Mis à jour vers 	更新先 
+重启游戏/启动器后生效。	重新啟動遊戲/啟動器後生效。	Restart the game or the launcher to apply.	Перезапустите игру или лаунчер.	Redémarrez le jeu ou le lanceur.	ゲームまたはランチャーを再起動すると反映されます。
+开始用本机包覆盖：	開始用本機包覆蓋：	Applying local package: 	Применяю локальный пакет: 	Application du paquet local : 	ローカルパッケージを適用:
+连不上 GitHub（直连和代理都失败）。	連不上 GitHub（直連和代理都失敗）。	Cannot reach GitHub (direct and proxies failed).	Не удаётся подключиться к GitHub (прямое подключение и прокси не работают).	Impossible de joindre GitHub (direct et proxys échoués).	GitHub に接続できません（直結・プロキシとも失敗）。
+连不上 GitHub（直连和代理都失败）。请用「选择本机 UPDATE 包」离线更新。	連不上 GitHub（直連和代理都失敗）。請用「選擇本機 UPDATE 包」離線更新。	Cannot reach GitHub (direct and proxies failed). Use "Choose local UPDATE package" for an offline update.	Не удаётся подключиться к GitHub. Используйте «Выбрать локальный пакет UPDATE» для офлайн-обновления.	Impossible de joindre GitHub. Utilisez « Choisir un paquet UPDATE local » pour une mise à jour hors ligne.	GitHub に接続できません。「ローカルの UPDATE パッケージを選択」でオフライン更新してください。
+GitHub 返回内容无法解析（可能被代理改写）。	GitHub 回傳內容無法解析（可能被代理改寫）。	Cannot parse the GitHub response (a proxy may have altered it).	Не удалось разобрать ответ GitHub (возможно, прокси его изменил).	Réponse GitHub illisible (proxy ?).	GitHub の応答を解析できません（プロキシにより改変された可能性）。
+GitHub 返回内容无法解析。	GitHub 回傳內容無法解析。	Cannot parse the GitHub response.	Не удалось разобрать ответ GitHub.	Réponse GitHub illisible.	GitHub の応答を解析できません。
+这个 release 里没有 zip 资产。	這個 release 裡沒有 zip 資產。	This release has no zip asset.	В этом релизе нет zip-файлов.	Cette version n a pas d archive zip.	このリリースには zip アセットがありません。
+FULL 包里没有 bin\larp.exe。	FULL 包裡沒有 bin\larp.exe。	The FULL package has no bin\larp.exe.	В пакете FULL нет bin\larp.exe.	Le paquet FULL ne contient pas bin\larp.exe.	FULL パッケージに bin\larp.exe がありません。
+下载失败：GitHub 直连和所有代理都不通。	下載失敗：GitHub 直連和所有代理都不通。	Download failed: GitHub direct and all proxies are unreachable.	Ошибка загрузки: GitHub и все прокси недоступны.	Échec du téléchargement : GitHub et tous les proxys injoignables.	ダウンロード失敗：GitHub 直結と全プロキシが利用不可。
+下载失败：	下載失敗：	Download failed: 	Ошибка загрузки: 	Échec du téléchargement : 	ダウンロード失敗：
+更新失败：	更新失敗：	Update failed: 	Ошибка обновления: 	Échec de la mise à jour : 	更新失敗：
+未知	未知	unknown	неизвестно	inconnue	不明
+失败。	失敗。	failed.	ошибка.	échec.	失敗しました。
