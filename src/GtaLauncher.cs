@@ -1182,8 +1182,8 @@ class GtaForm : Form
         logRect = new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(588), LarpLauncher.S(456), H - LarpLauncher.S(588) - LarpLauncher.S(32));
 
         // 主界面：左下角开始游戏
-        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(166), LarpLauncher.S(336), LarpLauncher.S(70)), Text = "开始游戏", Id = ID_PLAY });
-        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(404), H - LarpLauncher.S(149), LarpLauncher.S(36), LarpLauncher.S(36)), Text = "↻", Id = ID_RECHECK });
+        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(106), LarpLauncher.S(336), LarpLauncher.S(70)), Text = "开始游戏", Id = ID_PLAY });
+        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(404), H - LarpLauncher.S(89), LarpLauncher.S(36), LarpLauncher.S(36)), Text = "↻", Id = ID_RECHECK });
         // 右上角：设置 / 最小化 / 关闭
         int by = LarpLauncher.S(20), bh = LarpLauncher.S(38);
         buttons.Add(new Btn { Rect = new Rectangle(W - LarpLauncher.S(188), by, LarpLauncher.S(88), bh), Text = "设置", Id = ID_DRAWER });
@@ -1439,7 +1439,7 @@ class GtaForm : Form
 
         // 状态（左下按钮上方）
         TextRenderer.DrawText(g, L.T(status), new Font("Microsoft YaHei UI", 10f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(206)), Color.FromArgb(235, 210, 212, 224));
-        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(456), H - LarpLauncher.S(149), LarpLauncher.S(620), LarpLauncher.S(36)), updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(456), H - LarpLauncher.S(89), LarpLauncher.S(620), LarpLauncher.S(36)), updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
         // 底部提示（右下角）
         string hint = L.T("F10 游戏内菜单 · F9 帧率面板 · 地图鼠标已关");
