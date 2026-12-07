@@ -1063,9 +1063,323 @@ static class Dlg
         using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("是"), L.T("否"), L.T("取消") })) { d.ShowDialog(owner); return d.Choice; }
     }
 }
+class SaveManagerForm : Form
+{
+    class SaveItem
+    {
+        public string Title;
+        public string Dir;
+        public bool IsCurrent;
+        public long Bytes;
+        public int Files;
+        public DateTime Modified;
+        public override string ToString() { return Title; }
+    }
+
+    readonly string dataRoot;
+    readonly string savesDir;
+    readonly ListView list = new ListView();
+    readonly Button btnRescan = new Button(), btnLoad = new Button(), btnExport = new Button(), btnImport = new Button(), btnClose = new Button();
+    readonly Label lblInfo = new Label();
+    bool dragging; Point dragStart;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ReleaseCapture();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    public SaveManagerForm(string larpRoot)
+    {
+        string root = larpRoot;
+        string dr = Path.Combine(root, "data", "7952987A");
+        if (!Directory.Exists(Path.Combine(dr, "saves")))
+        {
+            try
+            {
+                foreach (string sub in Directory.GetDirectories(root))
+                {
+                    string cand = Path.Combine(sub, "data", "7952987A");
+                    if (Directory.Exists(Path.Combine(cand, "saves"))) { dr = cand; break; }
+                }
+            }
+            catch { }
+        }
+        dataRoot = dr;
+        savesDir = Path.Combine(dataRoot, "saves");
+
+        Text = "存档管理";
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterParent;
+        ShowInTaskbar = false;
+        KeyPreview = true;
+        BackColor = Color.FromArgb(18, 18, 26);
+        Size = new Size(LarpLauncher.S(900), LarpLauncher.S(560));
+        try
+        {
+            using (GraphicsPath gp = Round(new Rectangle(0, 0, Width, Height), LarpLauncher.S(16))) Region = new Region(gp);
+        }
+        catch { }
+
+        Label lblTitle = new Label();
+        lblTitle.Text = L.T("存档管理");
+        lblTitle.Font = new Font("Microsoft YaHei UI", 16f, FontStyle.Bold);
+        lblTitle.ForeColor = Color.FromArgb(255, 45, 111);
+        lblTitle.AutoSize = false;
+        lblTitle.SetBounds(LarpLauncher.S(24), LarpLauncher.S(18), LarpLauncher.S(500), LarpLauncher.S(40));
+        lblTitle.MouseDown += DragStart; Controls.Add(lblTitle);
+
+        lblInfo.AutoSize = false;
+        lblInfo.ForeColor = Color.FromArgb(200, 200, 205, 218);
+        lblInfo.Font = new Font("Microsoft YaHei UI", 9f);
+        lblInfo.SetBounds(LarpLauncher.S(24), LarpLauncher.S(58), LarpLauncher.S(840), LarpLauncher.S(24));
+        Controls.Add(lblInfo);
+
+        list.View = View.Details;
+        list.FullRowSelect = true;
+        list.GridLines = false;
+        list.HeaderStyle = ColumnHeaderStyle.Nonclickable;
+        list.BackColor = Color.FromArgb(24, 24, 34);
+        list.ForeColor = Color.White;
+        list.Font = new Font("Microsoft YaHei UI", 9.5f);
+        list.BorderStyle = BorderStyle.None;
+        list.SetBounds(LarpLauncher.S(24), LarpLauncher.S(88), LarpLauncher.S(852), LarpLauncher.S(360));
+        list.Columns.Add(L.T("名称"), LarpLauncher.S(360));
+        list.Columns.Add(L.T("类型"), LarpLauncher.S(110));
+        list.Columns.Add(L.T("修改时间"), LarpLauncher.S(160));
+        list.Columns.Add(L.T("大小"), LarpLauncher.S(90));
+        list.Columns.Add(L.T("文件数"), LarpLauncher.S(80));
+        list.DoubleClick += delegate { BtnLoadClick(null, null); };
+        Controls.Add(list);
+
+        int by = LarpLauncher.S(470), bw = LarpLauncher.S(150), bh = LarpLauncher.S(46), gap = LarpLauncher.S(14), bx = LarpLauncher.S(24);
+        SetupButton(btnRescan, L.T("重新扫描"), bx, by, bw, bh); bx += bw + gap;
+        SetupButton(btnLoad, L.T("加载到 Larp"), bx, by, LarpLauncher.S(180), bh); bx += LarpLauncher.S(180) + gap;
+        SetupButton(btnExport, L.T("导出选中"), bx, by, bw, bh); bx += bw + gap;
+        SetupButton(btnImport, L.T("导入并加载"), bx, by, LarpLauncher.S(170), bh); bx += LarpLauncher.S(170) + gap;
+        SetupButton(btnClose, L.T("关闭"), Width - LarpLauncher.S(24) - bw, by, bw, bh);
+
+        btnRescan.Click += delegate { Rescan(); };
+        btnLoad.Click += BtnLoadClick;
+        btnExport.Click += BtnExportClick;
+        btnImport.Click += BtnImportClick;
+        btnClose.Click += delegate { Close(); };
+
+        Rescan();
+    }
+
+    static GraphicsPath Round(Rectangle r, int rad)
+    {
+        GraphicsPath p = new GraphicsPath();
+        int dd = Math.Max(2, rad * 2);
+        if (dd > r.Width) dd = r.Width;
+        if (dd > r.Height) dd = r.Height;
+        p.AddArc(r.X, r.Y, dd, dd, 180, 90);
+        p.AddArc(r.Right - dd, r.Y, dd, dd, 270, 90);
+        p.AddArc(r.Right - dd, r.Bottom - dd, dd, dd, 0, 90);
+        p.AddArc(r.X, r.Bottom - dd, dd, dd, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    void SetupButton(Button b, string text, int x, int y, int w, int h)
+    {
+        b.Text = text;
+        b.SetBounds(x, y, w, h);
+        b.FlatStyle = FlatStyle.Flat;
+        b.FlatAppearance.BorderColor = Color.FromArgb(80, 84, 96);
+        b.BackColor = Color.FromArgb(34, 34, 46);
+        b.ForeColor = Color.White;
+        b.Font = new Font("Microsoft YaHei UI", 10f);
+        Controls.Add(b);
+    }
+
+    void DragStart(object sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        dragging = true; dragStart = Cursor.Position;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (dragging)
+        {
+            Point cp = Cursor.Position;
+            Location = new Point(Location.X + cp.X - dragStart.X, Location.Y + cp.Y - dragStart.Y);
+            dragStart = cp;
+        }
+    }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); dragging = false; }
+    protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Escape) Close(); }
+
+    static bool GameRunning() { return Process.GetProcessesByName("larp").Length > 0; }
+
+    static long DirSize(DirectoryInfo di)
+    {
+        long n = 0;
+        try { foreach (FileInfo f in di.GetFiles()) n += f.Length; foreach (DirectoryInfo d in di.GetDirectories()) n += DirSize(d); } catch { }
+        return n;
+    }
+    static int DirFiles(DirectoryInfo di)
+    {
+        int n = 0;
+        try { n = di.GetFiles("*", SearchOption.AllDirectories).Length; } catch { }
+        return n;
+    }
+
+    void Rescan()
+    {
+        list.Items.Clear();
+        lblInfo.Text = L.T("正在扫描存档…");
+        Application.DoEvents();
+        int count = 0;
+        try
+        {
+            if (Directory.Exists(savesDir))
+            {
+                DirectoryInfo di = new DirectoryInfo(savesDir);
+                SaveItem it = new SaveItem();
+                it.Title = L.T("当前存档");
+                it.Dir = savesDir;
+                it.IsCurrent = true;
+                it.Modified = di.LastWriteTime;
+                it.Bytes = DirSize(di);
+                it.Files = DirFiles(di);
+                AddItem(it); count++;
+            }
+            if (Directory.Exists(dataRoot))
+            {
+                foreach (string sub in Directory.GetDirectories(dataRoot, "saves.bak*"))
+                {
+                    DirectoryInfo di = new DirectoryInfo(sub);
+                    SaveItem it = new SaveItem();
+                    it.Title = di.Name;
+                    it.Dir = sub;
+                    it.Modified = di.LastWriteTime;
+                    it.Bytes = DirSize(di);
+                    it.Files = DirFiles(di);
+                    AddItem(it); count++;
+                }
+            }
+        }
+        catch { }
+        list.Sort(); 
+        lblInfo.Text = count == 0 ? L.T("没有找到存档") : ("数据目录: " + dataRoot + "    " + count + " 个存档");
+    }
+
+    void AddItem(SaveItem it)
+    {
+        ListViewItem li = new ListViewItem(it.Title);
+        li.SubItems.Add(it.IsCurrent ? L.T("当前存档") : L.T("备份存档"));
+        li.SubItems.Add(it.Modified.ToString("yyyy-MM-dd HH:mm"));
+        li.SubItems.Add(it.Bytes >= 1048576 ? Math.Round(it.Bytes / 1048576.0, 1) + " MB" : Math.Round(it.Bytes / 1024.0) + " KB");
+        li.SubItems.Add(it.Files.ToString());
+        li.Tag = it;
+        list.Items.Add(li);
+    }
+
+    SaveItem Selected()
+    {
+        if (list.SelectedItems.Count == 0) return null;
+        return list.SelectedItems[0].Tag as SaveItem;
+    }
+
+    static void CopyDir(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (string f in Directory.GetFiles(src)) File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), true);
+        foreach (string sd in Directory.GetDirectories(src)) CopyDir(sd, Path.Combine(dst, Path.GetFileName(sd)));
+    }
+
+    string NewBackupPath()
+    {
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        string p = Path.Combine(dataRoot, "saves.bak-" + stamp);
+        int i = 2;
+        while (Directory.Exists(p)) p = Path.Combine(dataRoot, "saves.bak-" + stamp + "-" + i++);
+        return p;
+    }
+
+    void BtnLoadClick(object sender, EventArgs e)
+    {
+        SaveItem it = Selected();
+        if (it == null) { return; }
+        if (GameRunning()) { Dlg.Info(this, L.T("游戏正在运行，请先退出游戏再操作存档。")); return; }
+        if (it.IsCurrent) { Dlg.Info(this, L.T("当前存档已经是加载状态。")); return; }
+        try
+        {
+            string bak = NewBackupPath();
+            if (Directory.Exists(savesDir)) Directory.Move(savesDir, bak);
+            CopyDir(it.Dir, savesDir);
+            Rescan();
+            Dlg.Info(this, L.T("已加载存档：") + it.Title);
+        }
+        catch (Exception ex) { Dlg.Info(this, ex.Message); }
+    }
+
+    void BtnExportClick(object sender, EventArgs e)
+    {
+        SaveItem it = Selected();
+        if (it == null) return;
+        using (SaveFileDialog sfd = new SaveFileDialog())
+        {
+            sfd.Filter = "Zip (*.zip)|*.zip";
+            sfd.FileName = "larp-save-" + it.Title.Replace(" ", "_") + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip";
+            if (sfd.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                File.Delete(sfd.FileName);
+                ZipFile.CreateFromDirectory(it.Dir, sfd.FileName);
+                Dlg.Info(this, L.T("已导出到：") + sfd.FileName);
+            }
+            catch (Exception ex) { Dlg.Info(this, ex.Message); }
+        }
+    }
+
+    void BtnImportClick(object sender, EventArgs e)
+    {
+        if (GameRunning()) { Dlg.Info(this, L.T("游戏正在运行，请先退出游戏再操作存档。")); return; }
+        using (OpenFileDialog ofd = new OpenFileDialog())
+        {
+            ofd.Filter = "Zip (*.zip)|*.zip|All files (*.*)|*.*";
+            if (ofd.ShowDialog(this) != DialogResult.OK) return;
+            string tmp = Path.Combine(Path.GetTempPath(), "larp-save-import-" + DateTime.Now.ToString("yyyyMMddHHmmss"));
+            try
+            {
+                Directory.CreateDirectory(tmp);
+                ZipFile.ExtractToDirectory(ofd.FileName, tmp);
+                string src = tmp;
+                string direct = Path.Combine(tmp, "saves");
+                if (Directory.Exists(direct)) src = direct;
+                else
+                {
+                    string[] subs = Directory.GetDirectories(tmp);
+                    if (subs.Length == 1)
+                    {
+                        string inner = Path.Combine(subs[0], "saves");
+                        if (Directory.Exists(inner)) src = inner;
+                        else if (Directory.Exists(Path.Combine(subs[0], "0009000000000001"))) src = subs[0];
+                    }
+                }
+                if (!Directory.Exists(src) || Directory.GetFileSystemEntries(src).Length == 0) throw new Exception(L.T("没有找到存档"));
+                string bak = NewBackupPath();
+                if (Directory.Exists(savesDir)) Directory.Move(savesDir, bak);
+                CopyDir(src, savesDir);
+                try { Directory.Delete(tmp, true); } catch { }
+                Rescan();
+                Dlg.Info(this, L.T("已加载存档：") + Path.GetFileName(ofd.FileName));
+            }
+            catch (Exception ex)
+            {
+                try { Directory.Delete(tmp, true); } catch { }
+                Dlg.Info(this, L.T("导入失败：") + ex.Message);
+            }
+        }
+    }
+}
 class GtaForm : Form
 {
-    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15;
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16;
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
@@ -1203,6 +1517,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(418), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "使用说明", Id = ID_HELP, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(418), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "离线更新包", Id = ID_UPDATE, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "获取游戏本体", Id = ID_GAMELINK, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "存档管理", Id = ID_SAVES, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120), LarpLauncher.S(26), LarpLauncher.S(88), LarpLauncher.S(36)), Text = "收起", Id = ID_SHEET, Drawer = true });
 
         logBox.Multiline = true;
@@ -1731,6 +2046,11 @@ class GtaForm : Form
             case ID_SHEET: drawerOpen = false; logBox.Visible = false; Invalidate(); break;
             case ID_DRAWER: drawerOpen = !drawerOpen; if (!drawerOpen) { logBox.Visible = false; langOpen = false; } Invalidate(); break;
             case ID_GAMELINK: OpenGameLink(); break;
+            case ID_SAVES:
+                if (!HasLarp) { Dlg.Info(this, L.T("尚未安装 Larp —— 点「安装 Larp」联网安装")); break; }
+                using (SaveManagerForm sm = new SaveManagerForm(LarpLauncher.Root)) sm.ShowDialog(this);
+                RefreshUi();
+                break;
             case ID_MIN: WindowState = FormWindowState.Minimized; break;
             case ID_CLOSE:
                 if (LarpLauncher.Busy) { Dlg.Info(this, L.T("游戏运行中，先退出游戏。")); return; }

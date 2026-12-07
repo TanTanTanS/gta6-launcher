@@ -157,6 +157,24 @@ static class L
         d["系统内存"] = new string[] { "系統記憶體", "System memory", "ОЗУ", "Mémoire système", "メモリ" };
         d["显存"] = new string[] { "顯示記憶體", "VRAM", "Видеопамять", "VRAM", "VRAM" };
         d["系统"] = new string[] { "系統", "System", "Система", "Système", "システム" };
+        d["存档管理"] = new string[] { "存檔管理", "Save manager", "Менеджер сохранений", "Gestionnaire de sauvegardes", "セーブ管理" };
+        d["重新扫描"] = new string[] { "重新掃描", "Rescan", "Обновить", "Actualiser", "再スキャン" };
+        d["加载到 Larp"] = new string[] { "載入到 Larp", "Load into Larp", "Загрузить в Larp", "Charger dans Larp", "Larp に読み込む" };
+        d["导出选中"] = new string[] { "匯出選取", "Export selected", "Экспорт выбранного", "Exporter la sélection", "選択をエクスポート" };
+        d["导入并加载"] = new string[] { "匯入並載入", "Import and load", "Импорт и загрузка", "Importer et charger", "インポートして読み込む" };
+        d["当前存档"] = new string[] { "目前存檔", "Current save", "Текущее сохранение", "Sauvegarde actuelle", "現在のセーブ" };
+        d["备份存档"] = new string[] { "備份存檔", "Backup save", "Резервная копия", "Sauvegarde de secours", "バックアップ" };
+        d["名称"] = new string[] { "名稱", "Name", "Имя", "Nom", "名前" };
+        d["类型"] = new string[] { "類型", "Type", "Тип", "Type", "種類" };
+        d["修改时间"] = new string[] { "修改時間", "Modified", "Изменено", "Modifié", "更新日時" };
+        d["大小"] = new string[] { "大小", "Size", "Размер", "Taille", "サイズ" };
+        d["文件数"] = new string[] { "檔案數", "Files", "Файлов", "Fichiers", "ファイル数" };
+        d["正在扫描存档…"] = new string[] { "正在掃描存檔…", "Scanning saves…", "Поиск сохранений…", "Recherche des sauvegardes…", "セーブをスキャン中…" };
+        d["没有找到存档"] = new string[] { "沒有找到存檔", "No saves found", "Сохранения не найдены", "Aucune sauvegarde trouvée", "セーブが見つかりません" };
+        d["游戏正在运行，请先退出游戏再操作存档。"] = new string[] { "遊戲正在執行，請先退出遊戲再操作存檔。", "The game is running - quit it before touching saves.", "Игра запущена - сначала закройте её.", "Le jeu est en cours - quittez-le avant de toucher aux sauvegardes.", "ゲーム実行中です。先に終了してください。" };
+        d["已加载存档："] = new string[] { "已載入存檔：", "Save loaded: ", "Сохранение загружено: ", "Sauvegarde chargée : ", "セーブを読み込みました: " };
+        d["已导出到："] = new string[] { "已匯出到：", "Exported to: ", "Экспортировано в: ", "Exporté vers : ", "エクスポート先: " };
+        d["导入失败："] = new string[] { "匯入失敗：", "Import failed: ", "Ошибка импорта: ", "Échec de l import : ", "インポート失敗：" };
         return d;
     }
 }

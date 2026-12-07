@@ -127,3 +127,21 @@ FULL 包里没有 bin\larp.exe。	FULL 包裡沒有 bin\larp.exe。	The FULL pac
 系统内存	系統記憶體	System memory	ОЗУ	Mémoire système	メモリ
 显存	顯示記憶體	VRAM	Видеопамять	VRAM	VRAM
 系统	系統	System	Система	Système	システム
+存档管理	存檔管理	Save manager	Менеджер сохранений	Gestionnaire de sauvegardes	セーブ管理
+重新扫描	重新掃描	Rescan	Обновить	Actualiser	再スキャン
+加载到 Larp	載入到 Larp	Load into Larp	Загрузить в Larp	Charger dans Larp	Larp に読み込む
+导出选中	匯出選取	Export selected	Экспорт выбранного	Exporter la sélection	選択をエクスポート
+导入并加载	匯入並載入	Import and load	Импорт и загрузка	Importer et charger	インポートして読み込む
+当前存档	目前存檔	Current save	Текущее сохранение	Sauvegarde actuelle	現在のセーブ
+备份存档	備份存檔	Backup save	Резервная копия	Sauvegarde de secours	バックアップ
+名称	名稱	Name	Имя	Nom	名前
+类型	類型	Type	Тип	Type	種類
+修改时间	修改時間	Modified	Изменено	Modifié	更新日時
+大小	大小	Size	Размер	Taille	サイズ
+文件数	檔案數	Files	Файлов	Fichiers	ファイル数
+正在扫描存档…	正在掃描存檔…	Scanning saves…	Поиск сохранений…	Recherche des sauvegardes…	セーブをスキャン中…
+没有找到存档	沒有找到存檔	No saves found	Сохранения не найдены	Aucune sauvegarde trouvée	セーブが見つかりません
+游戏正在运行，请先退出游戏再操作存档。	遊戲正在執行，請先退出遊戲再操作存檔。	The game is running - quit it before touching saves.	Игра запущена - сначала закройте её.	Le jeu est en cours - quittez-le avant de toucher aux sauvegardes.	ゲーム実行中です。先に終了してください。
+已加载存档：	已載入存檔：	Save loaded: 	Сохранение загружено: 	Sauvegarde chargée : 	セーブを読み込みました: 
+已导出到：	已匯出到：	Exported to: 	Экспортировано в: 	Exporté vers : 	エクスポート先: 
+导入失败：	匯入失敗：	Import failed: 	Ошибка импорта: 	Échec de l import : 	インポート失敗：
