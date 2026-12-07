@@ -1,4 +1,4 @@
-﻿# GTA6 Launcher
+﻿# Larp Launcher
 
 A single-exe launcher for **larp** — the community-enhanced Xbox Series → Windows compatibility layer for *Grand Theft Auto VI* (title id `7952987A`).
 
@@ -6,11 +6,11 @@ It wraps `bin\larp.exe` in a GTA VI themed UI, remembers your folders, installs/
 
 **English** · [简体中文](#中文简体) · [繁體中文](#中文繁體) · [Русский](#русский) · [Français](#français) · [日本語](#日本語)
 
-[![Latest release](https://img.shields.io/github/v/release/TanTanTanS/gta6-launcher?label=download&color=ff2d6f)](https://github.com/TanTanTanS/gta6-launcher/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/TanTanTanS/larp-launcher?label=download&color=ff2d6f)](https://github.com/TanTanTanS/larp-launcher/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-blue)]()
 [![License](https://img.shields.io/badge/license-MIT-green)]()
 
-![GTA6 Launcher main window](docs/screenshots/main.jpg)
+![Larp Launcher main window](docs/screenshots/main.jpg)
 
 ---
 
@@ -20,7 +20,7 @@ It wraps `bin\larp.exe` in a GTA VI themed UI, remembers your folders, installs/
 
 | | |
 |---|---|
-| **One file** | `GTA6-Launcher.exe`, ~1.2 MB, no installer, uses the .NET Framework 4.x that ships with Windows |
+| **One file** | `Larp-Launcher.exe`, ~1.2 MB, no installer, uses the .NET Framework 4.x that ships with Windows |
 | **Six languages** | 简体中文 · 繁體中文 · English · Русский · Français · 日本語 — switch live, remembered in `launcher.ini` |
 | **First-run wizard** | No game folder → button becomes *Set up game*. Game set but no Larp → button becomes *Install Larp*, downloads the latest `FULL` package from GitHub and unpacks it into `<game>\Larp` |
 | **One-click updates** | Checks `larpcity/larp` releases on startup. When a newer release exists the Play button turns into **Update to vX.Y.Z**; while downloading it becomes a grey, non-clickable **Updating…** button |
@@ -39,7 +39,7 @@ It wraps `bin\larp.exe` in a GTA VI themed UI, remembers your folders, installs/
 
 ### Install & first run
 
-1. Download `GTA6-Launcher.exe` from [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest).
+1. Download `Larp-Launcher.exe` from [Releases](https://github.com/TanTanTanS/larp-launcher/releases/latest).
 2. Put it anywhere — next to the game, in the Larp folder, on the desktop…
 3. **Right click → Run as administrator once.** This lets it write the NVIDIA shader-heap profile (`larp.exe nv-profile --mb 2048`) that prevents the `0x887A0005` device-removed crash. You don't need admin afterwards.
 4. Click the big button: it walks you through the states:
@@ -144,9 +144,9 @@ Delete it to start over with the first-run wizard.
 ### Command line
 
 ```text
-GTA6-Launcher.exe --check-update            # print the update check result to %TEMP%\larp-updater-result.txt
-GTA6-Launcher.exe --apply-zip "larp-x.zip"  # apply an UPDATE zip without the GUI
-GTA6-Launcher.exe --play                    # start the game immediately
+Larp-Launcher.exe --check-update            # print the update check result to %TEMP%\larp-updater-result.txt
+Larp-Launcher.exe --apply-zip "larp-x.zip"  # apply an UPDATE zip without the GUI
+Larp-Launcher.exe --play                    # start the game immediately
 ```
 
 ### Troubleshooting
@@ -166,10 +166,10 @@ GTA6-Launcher.exe --play                    # start the game immediately
 Needs Windows with .NET Framework 4.x (the compiler ships with the OS):
 
 ```powershell
-git clone https://github.com/TanTanTanS/gta6-launcher.git
-cd gta6-launcher
+git clone https://github.com/TanTanTanS/larp-launcher.git
+cd larp-launcher
 powershell -ExecutionPolicy Bypass -File build.ps1
-# -> dist\GTA6-Launcher.exe
+# -> dist\Larp-Launcher.exe
 ```
 
 `build.ps1` embeds `assets/` into `src/GtaLauncher.cs` as base64 and compiles with `csc.exe`. All UI text lives in `src/l10n.tsv` (6 columns, `{NL}` = newline); regenerate `src/l10n.cs` with `tools/gen-l10n.ps1`. GitHub Actions builds the exe for every push and attaches it to `v*` tags.
@@ -194,7 +194,7 @@ MIT — see [LICENSE](LICENSE).
 
 ### 功能一览
 
-- **单文件**：`GTA6-Launcher.exe` 约 1.2 MB，免安装，直接用系统自带的 .NET Framework 4.x
+- **单文件**：`Larp-Launcher.exe` 约 1.2 MB，免安装，直接用系统自带的 .NET Framework 4.x
 - **六语言实时切换**：简体中文 / 繁體中文 / English / Русский / Français / 日本語，选择记在 `launcher.ini`
 - **首次使用引导**：没设游戏目录 → 按钮变「配置游戏」；设了游戏但没 Larp → 按钮变「安装 Larp」，自动从 GitHub 下载最新 FULL 包并解压到 `<游戏目录>\Larp`
 - **一键更新**：启动时检查 `larpcity/larp` 最新 release；有新版本时开始按钮变「更新到 vX.Y.Z」，点击后按钮变灰色「正在更新…」且不可点击，更新完成才恢复「开始游戏」
@@ -213,7 +213,7 @@ MIT — see [LICENSE](LICENSE).
 
 ### 安装与首次使用
 
-1. 到 [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest) 下载 `GTA6-Launcher.exe`
+1. 到 [Releases](https://github.com/TanTanTanS/larp-launcher/releases/latest) 下载 `Larp-Launcher.exe`
 2. 放到任意位置（游戏目录、Larp 目录、桌面都行）
 3. **第一次右键「以管理员身份运行」一次**：设置 NVIDIA 着色器堆（`larp.exe nv-profile --mb 2048`），避免 `0x887A0005` 设备移除崩溃；之后正常双击即可
 4. 点主按钮，按提示走：
@@ -310,9 +310,9 @@ lang=zhCN
 ### 命令行
 
 ```text
-GTA6-Launcher.exe --check-update            # 检查更新，结果写到 %TEMP%\larp-updater-result.txt
-GTA6-Launcher.exe --apply-zip "larp-x.zip"  # 不开界面直接应用 UPDATE 包
-GTA6-Launcher.exe --play                    # 直接启动游戏
+Larp-Launcher.exe --check-update            # 检查更新，结果写到 %TEMP%\larp-updater-result.txt
+Larp-Launcher.exe --apply-zip "larp-x.zip"  # 不开界面直接应用 UPDATE 包
+Larp-Launcher.exe --play                    # 直接启动游戏
 ```
 
 ### 常见问题
@@ -332,10 +332,10 @@ GTA6-Launcher.exe --play                    # 直接启动游戏
 需要 Windows + .NET Framework 4.x（系统自带编译器）：
 
 ```powershell
-git clone https://github.com/TanTanTanS/gta6-launcher.git
-cd gta6-launcher
+git clone https://github.com/TanTanTanS/larp-launcher.git
+cd larp-launcher
 powershell -ExecutionPolicy Bypass -File build.ps1
-# 生成 dist\GTA6-Launcher.exe
+# 生成 dist\Larp-Launcher.exe
 ```
 
 `build.ps1` 会把 `assets/` 里的素材以 base64 注入 `src/GtaLauncher.cs` 再调用 `csc.exe` 编译。所有界面文字在 `src/l10n.tsv`（6 列，`{NL}` 表示换行），改完用 `tools/gen-l10n.ps1` 重新生成 `src/l10n.cs`。GitHub Actions 会在每次 push 时构建，推 `v*` tag 自动发布到 Releases。
@@ -357,7 +357,7 @@ MIT，见 [LICENSE](LICENSE)。
 
 ### 使用方式
 
-1. 到 [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest) 下載 `GTA6-Launcher.exe`
+1. 到 [Releases](https://github.com/TanTanTanS/larp-launcher/releases/latest) 下載 `Larp-Launcher.exe`
 2. 放到任意位置，第一次**以系統管理員身分執行一次**（設定 NVIDIA 著色器堆，避免 `0x887A0005` 崩潰）
 3. 依按鈕提示操作：**設定遊戲** → **安裝 Larp** → **開始遊戲**
 4. 遊戲內：F10 開啟 Larp 選單，F9 顯示幀率；帳號畫面按 F（選擇帳戶）、Shift（PLAYER 確認），啟動器會自動按
@@ -371,7 +371,7 @@ MIT，见 [LICENSE](LICENSE)。
 
 ### Как пользоваться
 
-1. Скачайте `GTA6-Launcher.exe` из [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest)
+1. Скачайте `Larp-Launcher.exe` из [Releases](https://github.com/TanTanTanS/larp-launcher/releases/latest)
 2. Положите в любое место и **один раз запустите от имени администратора** (настройка кучи шейдеров NVIDIA, чтобы не было `0x887A0005`)
 3. Жмите кнопку по подсказкам: **Настроить игру** → **Установить Larp** → **Играть**
 4. В игре: F10 — меню Larp, F9 — панель FPS; на экране аккаунта лаунчер сам нажмёт F (выбор аккаунта) и Shift (подтверждение PLAYER)
@@ -385,7 +385,7 @@ Lanceur monofichier pour **larp** — la couche de compatibilité GTA VI (Xbox S
 
 ### Utilisation
 
-1. Téléchargez `GTA6-Launcher.exe` depuis [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest)
+1. Téléchargez `Larp-Launcher.exe` depuis [Releases](https://github.com/TanTanTanS/larp-launcher/releases/latest)
 2. Placez-le où vous voulez et **lancez-le une fois en administrateur** (réglage du tas de shaders NVIDIA pour éviter `0x887A0005`)
 3. Suivez le bouton : **Configurer le jeu** → **Installer Larp** → **Jouer**
 4. En jeu : F10 ouvre le menu Larp, F9 le panneau FPS ; sur l'écran de compte, le lanceur appuie sur F (choix du compte) puis Shift (confirmation PLAYER)
@@ -399,7 +399,7 @@ Lanceur monofichier pour **larp** — la couche de compatibilité GTA VI (Xbox S
 
 ### 使い方
 
-1. [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest) から `GTA6-Launcher.exe` をダウンロード
+1. [Releases](https://github.com/TanTanTanS/larp-launcher/releases/latest) から `Larp-Launcher.exe` をダウンロード
 2. 任意の場所に置き、初回のみ**管理者として実行**（NVIDIA シェーダーヒープ設定、`0x887A0005` 対策）
 3. ボタンの案内どおりに：**ゲームを設定** → **Larp をインストール** → **ゲーム開始**
 4. ゲーム内：F10 で Larp メニュー、F9 でフレームレート表示。アカウント画面では F（アカウント選択）→ Shift（PLAYER 確認）を自動入力

@@ -1,9 +1,9 @@
 ﻿#requires -Version 5.1
 <#
-  Builds GTA6-Launcher.exe from src/ + assets/ with the .NET Framework C# compiler.
-  Usage:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Out dist\GTA6-Launcher.exe]
+  Builds Larp-Launcher.exe from src/ + assets/ with the .NET Framework C# compiler.
+  Usage:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Out dist\Larp-Launcher.exe]
 #>
-param([string]$Out = "dist\GTA6-Launcher.exe")
+param([string]$Out = "dist\Larp-Launcher.exe")
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSCommandPath
@@ -27,7 +27,7 @@ foreach ($k in $map.Keys) {
     $src = $src.Replace($k, $b64)
 }
 
-$tmp = Join-Path $env:TEMP ("gta6-launcher-build-" + [guid]::NewGuid().ToString('N'))
+$tmp = Join-Path $env:TEMP ("larp-launcher-build-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $tmpCs = Join-Path $tmp 'GtaLauncher.cs'
 Set-Content -LiteralPath $tmpCs -Value $src -Encoding UTF8
