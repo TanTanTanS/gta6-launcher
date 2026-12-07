@@ -747,6 +747,11 @@ class GtaForm : Form
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
+    bool langOpen;
+    int langHover = -1;
+    Rectangle langRect, langListRect;
+    int langItemH;
+    static readonly string[] LangNames = new string[] { "简体中文", "繁體中文", "English", "Русский", "Français", "日本語" };
     bool drawerOpen;
     string status = L.T("就绪 · 配置自动写入 Larp 目录");
     string localVer = "";
@@ -854,7 +859,7 @@ class GtaForm : Form
         try { using (GraphicsPath wpath = Round(new Rectangle(0, 0, W, H), LarpLauncher.S(14))) Region = new Region(wpath); } catch { }
 
         drawerRect = new Rectangle(W - LarpLauncher.S(520), 0, LarpLauncher.S(520), H);
-        logRect = new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(560), LarpLauncher.S(456), H - LarpLauncher.S(560) - LarpLauncher.S(32));
+        logRect = new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(588), LarpLauncher.S(456), H - LarpLauncher.S(588) - LarpLauncher.S(32));
 
         // 主界面：左下角开始游戏
         buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(168), LarpLauncher.S(360), LarpLauncher.S(80)), Text = "开始游戏", Id = ID_PLAY });
@@ -875,7 +880,6 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(418), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "使用说明", Id = ID_HELP, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(418), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "离线更新包", Id = ID_UPDATE, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "日志", Id = ID_LOG, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "语言", Id = ID_LANG, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120), LarpLauncher.S(26), LarpLauncher.S(88), LarpLauncher.S(36)), Text = "收起", Id = ID_SHEET, Drawer = true });
 
         logBox.Multiline = true;
@@ -889,6 +893,9 @@ class GtaForm : Form
         logBox.SetBounds(logRect.X, logRect.Y, logRect.Width, logRect.Height);
         Controls.Add(logBox);
 
+        langRect = new Rectangle(drawerRect.X + LarpLauncher.S(112), LarpLauncher.S(530), LarpLauncher.S(376), LarpLauncher.S(36));
+        langItemH = LarpLauncher.S(36);
+        langListRect = new Rectangle(langRect.X, langRect.Bottom + LarpLauncher.S(6), langRect.Width, langItemH * 6);
         RefreshUi();
     }
 
@@ -1120,6 +1127,8 @@ class GtaForm : Form
         TextRenderer.DrawText(g, LarpLauncher.GameDir == null ? L.T("（未指定，点右侧选择）") : LarpLauncher.GameDir, new Font("Microsoft YaHei UI", 10.5f), new Rectangle(dx, LarpLauncher.S(268), LarpLauncher.S(340), LarpLauncher.S(28)), Color.White,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
+        TextRenderer.DrawText(g, L.T("语言"), new Font("Microsoft YaHei UI", 9.5f), new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(530), LarpLauncher.S(70), LarpLauncher.S(36)), Color.FromArgb(225, 195, 200, 214), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        PaintLang(g);
         if (logVisible)
         {
             FillRound(g, logRect, LarpLauncher.S(12), Color.FromArgb(240, 18, 18, 25));
@@ -1133,6 +1142,43 @@ class GtaForm : Form
         }
     }
 
+    void PaintLang(Graphics g)
+    {
+        bool hover = langRect.Contains(PointToClient(Cursor.Position));
+        Color fill = hover ? Color.FromArgb(235, 40, 40, 54) : Color.FromArgb(215, 30, 30, 40);
+        FillRound(g, langRect, LarpLauncher.S(12), fill);
+        StrokeRound(g, langRect, LarpLauncher.S(12), Color.FromArgb(80, 255, 255, 255));
+        TextRenderer.DrawText(g, LangNames[(int)L.Current], new Font("Microsoft YaHei UI", 10.5f),
+            new Rectangle(langRect.X + LarpLauncher.S(14), langRect.Y, langRect.Width - LarpLauncher.S(44), langRect.Height),
+            Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, "▾", new Font("Segoe UI", 11f),
+            new Rectangle(langRect.Right - LarpLauncher.S(34), langRect.Y, LarpLauncher.S(24), langRect.Height),
+            Color.FromArgb(220, 210, 214, 226), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+        if (!langOpen) return;
+        FillRound(g, langListRect, LarpLauncher.S(12), Color.FromArgb(245, 18, 18, 25));
+        StrokeRound(g, langListRect, LarpLauncher.S(12), Color.FromArgb(90, 255, 255, 255));
+        for (int i = 0; i < LangNames.Length; i++)
+        {
+            Rectangle ir = new Rectangle(langListRect.X + LarpLauncher.S(4), langListRect.Y + i * langItemH + LarpLauncher.S(2), langListRect.Width - LarpLauncher.S(8), langItemH - LarpLauncher.S(4));
+            if (i == langHover) FillRound(g, ir, LarpLauncher.S(8), Color.FromArgb(255, 45, 111));
+            else if (i == (int)L.Current) FillRound(g, ir, LarpLauncher.S(8), Color.FromArgb(70, 255, 255, 255));
+            TextRenderer.DrawText(g, LangNames[i], new Font("Microsoft YaHei UI", 10.5f),
+                new Rectangle(ir.X + LarpLauncher.S(14), ir.Y, ir.Width - LarpLauncher.S(20), ir.Height),
+                Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        }
+    }
+
+    void SetLang(int idx)
+    {
+        if (idx < 0 || idx >= LangNames.Length) return;
+        L.Current = (L.Lang)idx;
+        if (cfg != null) { cfg.Lang = L.Tag; cfg.Save(); }
+        langOpen = false;
+        langHover = -1;
+        RefreshUi();
+        Invalidate();
+    }
     void PaintButton(Graphics g, Btn b)
     {
         if (b.Id == ID_RECHECK && !HasLarp) return;
@@ -1145,7 +1191,7 @@ class GtaForm : Form
         bool needInstall = primary && HasGame && !HasLarp;
         bool asUpdate = primary && HasLarp && updateAvailable && !LarpLauncher.Busy;
         string label = b.Text;
-        if (b.Id == ID_LANG) label = L.T("语言") + ": " + L.LangName;
+
         if (primary)
         {
             if (needConfig) label = L.T("配置游戏");
@@ -1191,6 +1237,7 @@ class GtaForm : Form
 
     Btn Hit(Point p)
     {
+        if (drawerOpen && (langRect.Contains(p) || (langOpen && langListRect.Contains(p)))) return null;
         foreach (Btn b in buttons)
         {
             if (b.Drawer && !drawerOpen) continue;
@@ -1217,12 +1264,25 @@ class GtaForm : Form
             any |= h;
         }
         Cursor = any ? Cursors.Hand : Cursors.Default;
+        if (drawerOpen)
+        {
+            int nh = -1;
+            if (langOpen && langListRect.Contains(e.Location))
+            {
+                nh = (e.Location.Y - langListRect.Y) / langItemH;
+                if (nh < 0 || nh > 5) nh = -1;
+            }
+            if (nh != langHover) { langHover = nh; Invalidate(); }
+            if (langOpen) Invalidate(langListRect);
+            if (langRect.Contains(e.Location)) { Cursor = Cursors.Hand; Invalidate(langRect); }
+        }
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
         if (e.Button != MouseButtons.Left) return;
+        if (drawerOpen && (langRect.Contains(e.Location) || (langOpen && langListRect.Contains(e.Location)))) return;
         if (Hit(e.Location) == null)
         {
             ReleaseCapture();
@@ -1234,10 +1294,20 @@ class GtaForm : Form
     {
         base.OnMouseUp(e);
         if (e.Button != MouseButtons.Left) return;
+        if (drawerOpen)
+        {
+            if (langOpen && langListRect.Contains(e.Location))
+            {
+                SetLang((e.Location.Y - langListRect.Y) / langItemH);
+                return;
+            }
+            if (langRect.Contains(e.Location)) { langOpen = !langOpen; langHover = -1; Invalidate(); return; }
+            if (langOpen) { langOpen = false; langHover = -1; Invalidate(); return; }
+        }
         Btn b = Hit(e.Location);
         if (b == null)
         {
-            if (drawerOpen && !drawerRect.Contains(e.Location)) { drawerOpen = false; logBox.Visible = false; Invalidate(); }
+            if (drawerOpen && !drawerRect.Contains(e.Location)) { drawerOpen = false; logBox.Visible = false; langOpen = false; Invalidate(); }
             return;
         }
         HandleClick(b.Id);
@@ -1262,9 +1332,8 @@ class GtaForm : Form
             case ID_LOG: ToggleLog(); break;
             case ID_UPDATE: new UpdateDialog(LarpLauncher.Root).ShowDialog(this); break;
             case ID_RECHECK: Recheck(); break;
-            case ID_LANG: L.Next(); cfg.Lang = L.Tag; cfg.Save(); RefreshUi(); Invalidate(); break;
             case ID_SHEET: drawerOpen = false; logBox.Visible = false; Invalidate(); break;
-            case ID_DRAWER: drawerOpen = !drawerOpen; if (!drawerOpen) logBox.Visible = false; Invalidate(); break;
+            case ID_DRAWER: drawerOpen = !drawerOpen; if (!drawerOpen) { logBox.Visible = false; langOpen = false; } Invalidate(); break;
             case ID_MIN: WindowState = FormWindowState.Minimized; break;
             case ID_CLOSE:
                 if (LarpLauncher.Busy) { MessageBox.Show("游戏运行中，先退出游戏。", "Grand Theft Auto VI"); return; }
