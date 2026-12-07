@@ -680,6 +680,9 @@ class Updater
                 string name = ze.FullName.Replace('\\', '/');
                 if (name.Length == 0 || name.EndsWith("/")) continue;
                 if (name.StartsWith("/") || name.Contains("..") || name.Contains(":")) continue;
+                // 官方 UPDATE 包内部是 Larp/... 前缀，去掉它才能覆盖到游戏根目录
+                if (name.Length > 5 && string.Equals(name.Substring(0, 5), "Larp/", StringComparison.OrdinalIgnoreCase))
+                    name = name.Substring(5);
                 string first = name.Split('/')[0].ToLowerInvariant();
                 bool skip = false;
                 foreach (string s in skipRoots) if (first == s) { skip = true; break; }
@@ -1319,7 +1322,7 @@ class GtaForm : Form
                     try
                     {
                         string pct = total > 0 ? " " + (got * 100 / total) + "%" : " " + Math.Round(got / 1048576.0, 1) + " MB";
-                        BeginInvoke((MethodInvoker)delegate { updateStatus = "正在下载 " + tag + "…" + pct; Invalidate(); });
+                        BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 ") + tag + "…" + pct; Invalidate(); });
                     }
                     catch { }
                 });
@@ -1331,8 +1334,9 @@ class GtaForm : Form
                     localVer = Updater.LocalVersion(LarpLauncher.Root);
                     updateAvailable = false;
                     primaryBusyText = "";
+                    status = "";
                     LarpLauncher.Busy = false;
-                    updateStatus = L.T("已更新到 ") + tag + "（" + detail + L.T("），重启游戏生效");
+                    updateStatus = L.T("已更新到 ") + tag + L.T("，重启游戏生效");
                     Invalidate();
                     Log(L.T("已更新到 ") + tag + "：" + detail);
                 });
@@ -1435,7 +1439,7 @@ class GtaForm : Form
             TextRenderer.DrawText(g, L.T("已设置游戏，但没有 Larp —— 点左下角「安装 Larp」联网安装，或在设置里选择已有目录"), new Font("Microsoft YaHei UI", 9.5f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(240)), Color.FromArgb(255, 196, 90));
 
         // 状态（左下按钮上方）
-        if (status != L.T("就绪 · 配置自动写入 Larp 目录"))
+        if (status.Length > 0 && status != L.T("就绪 · 配置自动写入 Larp 目录"))
             TextRenderer.DrawText(g, L.T(status), new Font("Microsoft YaHei UI", 10f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(206)), Color.FromArgb(235, 210, 212, 224));
         TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(132), LarpLauncher.S(900), LarpLauncher.S(24)), updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
