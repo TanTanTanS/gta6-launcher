@@ -1718,7 +1718,6 @@ class GtaForm : Form
                 psi.StandardOutputEncoding = Encoding.UTF8; psi.StandardErrorEncoding = Encoding.UTF8;
                 psi.EnvironmentVariables["LARP_CACHE_DIR"] = Path.Combine(LarpLauncher.Root, "cache");
                 psi.EnvironmentVariables["LARP_DATA_DIR"] = Path.Combine(LarpLauncher.Root, "data");
-                psi.EnvironmentVariables["LARP_FRAME_RATE"] = "60";
                 psi.EnvironmentVariables["LARP_DLSS_PATH"] = Path.Combine(LarpLauncher.Root, "bin", "dlss");
                 psi.EnvironmentVariables["LARP_FSR_PATH"] = Path.Combine(LarpLauncher.Root, "bin", "fsr");
                 psi.EnvironmentVariables["LARP_DS_TRIGGERS"] = "1";
