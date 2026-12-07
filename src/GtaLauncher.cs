@@ -1334,11 +1334,11 @@ class GtaForm : Form
                     localVer = Updater.LocalVersion(LarpLauncher.Root);
                     updateAvailable = false;
                     primaryBusyText = "";
-                    status = "";
                     LarpLauncher.Busy = false;
                     updateStatus = L.T("已更新到 ") + tag + L.T("，重启游戏生效");
-                    Invalidate();
                     Log(L.T("已更新到 ") + tag + "：" + detail);
+                    status = "";
+                    Invalidate();
                 });
             }
             catch (Exception ex)
