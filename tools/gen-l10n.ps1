@@ -14,7 +14,7 @@ function CQ([string]$s) {
         if ($ch -eq '"') { [void]$out.Append('\"'); continue }
         [void]$out.Append($ch)
     }
-    return $out.ToString().Replace('<<<NL>>>', '\n')
+    return '"' + $out.ToString().Replace('<<<NL>>>', '\n') + '"'
 }
 
 $sb = New-Object Text.StringBuilder

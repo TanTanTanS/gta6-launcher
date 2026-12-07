@@ -741,9 +741,147 @@ class Btn
     public bool Drawer;
 }
 
+class DarkDialog : Form
+{
+    readonly string dlgTitle;
+    readonly string dlgMessage;
+    readonly string[] dlgButtons;
+    Rectangle[] rects;
+    Rectangle closeRect;
+    int hover = -1;
+    bool drag;
+    Point dragStart;
+    public int Choice = -1;
+    float k = 1f;
+
+    public DarkDialog(string title, string message, string[] buttons)
+    {
+        dlgTitle = title; dlgMessage = message; dlgButtons = buttons;
+        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterParent;
+        ShowInTaskbar = false;
+        KeyPreview = true;
+        BackColor = Color.FromArgb(18, 18, 26);
+        using (Graphics gg = Graphics.FromHwnd(IntPtr.Zero)) k = Math.Max(1f, gg.DpiX / 96f);
+        Font msgFont = new Font("Microsoft YaHei UI", 10.5f);
+        Size ts = TextRenderer.MeasureText(message, msgFont, new Size(S(560), S(4000)), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+        int bw = S(120), bh = S(44), gap = S(14);
+        int contentW = Math.Max(S(440), ts.Width + S(10));
+        int w = contentW + S(64);
+        int h = S(96) + ts.Height + S(40) + bh + S(26);
+        ClientSize = new Size(w, h);
+        try { using (GraphicsPath gp = RoundPath(new Rectangle(0, 0, w, h), S(16))) Region = new Region(gp); } catch { }
+        int total = buttons.Length * bw + (buttons.Length - 1) * gap;
+        int sx = (w - total) / 2;
+        int by = h - S(26) - bh;
+        rects = new Rectangle[buttons.Length];
+        for (int i = 0; i < buttons.Length; i++) rects[i] = new Rectangle(sx + i * (bw + gap), by, bw, bh);
+        closeRect = new Rectangle(w - S(42), S(14), S(26), S(26));
+    }
+    int S(int v) { return (int)Math.Round(v * k); }
+    static GraphicsPath RoundPath(Rectangle r, int rad)
+    {
+        GraphicsPath p = new GraphicsPath();
+        int dd = Math.Max(2, rad * 2);
+        if (dd > r.Width) dd = r.Width;
+        if (dd > r.Height) dd = r.Height;
+        p.AddArc(r.X, r.Y, dd, dd, 180, 90);
+        p.AddArc(r.Right - dd, r.Y, dd, dd, 270, 90);
+        p.AddArc(r.Right - dd, r.Bottom - dd, dd, dd, 0, 90);
+        p.AddArc(r.X, r.Bottom - dd, dd, dd, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(240, 22, 22, 30))) g.FillRectangle(b, ClientRectangle);
+        using (Pen p = new Pen(Color.FromArgb(95, 255, 255, 255), 1f)) g.DrawPath(p, RoundPath(new Rectangle(0, 0, Width - 1, Height - 1), S(16)));
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 45, 111))) g.FillRectangle(b, S(1), S(66), Width - S(2), S(3));
+        TextRenderer.DrawText(g, dlgTitle, new Font("Microsoft YaHei UI", 11.5f, FontStyle.Bold), new Rectangle(S(28), S(22), Width - S(86), S(30)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        bool ch = closeRect.Contains(PointToClient(Cursor.Position));
+        if (ch) { using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 220, 40, 70))) g.FillEllipse(b, closeRect); }
+        TextRenderer.DrawText(g, "X", new Font("Segoe UI", 10f, FontStyle.Bold), closeRect, ch ? Color.White : Color.FromArgb(200, 200, 205, 215), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, dlgMessage, new Font("Microsoft YaHei UI", 10.5f), new Rectangle(S(28), S(84), Width - S(56), Height - S(84) - S(96)), Color.FromArgb(232, 214, 216, 226), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.Left | TextFormatFlags.Top);
+        for (int i = 0; i < rects.Length; i++)
+        {
+            Rectangle r = rects[i];
+            bool primary = i == 0;
+            bool hov = i == hover;
+            using (GraphicsPath gp = RoundPath(r, S(12)))
+            {
+                Color fill = primary ? (hov ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111)) : (hov ? Color.FromArgb(240, 46, 46, 60) : Color.FromArgb(230, 34, 34, 46));
+                using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, gp);
+                if (!primary) using (Pen p = new Pen(Color.FromArgb(75, 255, 255, 255), 1f)) g.DrawPath(p, gp);
+            }
+            TextRenderer.DrawText(g, dlgButtons[i], new Font("Microsoft YaHei UI", 10.5f), r, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (drag)
+        {
+            Point cp = Cursor.Position;
+            Location = new Point(Location.X + cp.X - dragStart.X, Location.Y + cp.Y - dragStart.Y);
+            dragStart = cp;
+            return;
+        }
+        int nh = -1;
+        for (int i = 0; i < rects.Length; i++) if (rects[i].Contains(e.Location)) nh = i;
+        if (nh != hover) { hover = nh; Invalidate(); }
+        Cursor = (nh >= 0 || closeRect.Contains(e.Location)) ? Cursors.Hand : Cursors.Default;
+    }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) return;
+        if (closeRect.Contains(e.Location)) { Choice = -1; DialogResult = DialogResult.Cancel; Close(); return; }
+        foreach (Rectangle r in rects) if (r.Contains(e.Location)) return;
+        drag = true; dragStart = Cursor.Position;
+    }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        drag = false;
+        for (int i = 0; i < rects.Length; i++)
+        {
+            if (!rects[i].Contains(e.Location)) continue;
+            Choice = i;
+            DialogResult = i == 0 ? DialogResult.OK : DialogResult.Cancel;
+            Close();
+            return;
+        }
+    }
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode == Keys.Escape) { Choice = -1; DialogResult = DialogResult.Cancel; Close(); }
+        else if (e.KeyCode == Keys.Enter) { Choice = 0; DialogResult = DialogResult.OK; Close(); }
+    }
+}
+
+static class Dlg
+{
+    public const string Title = "Grand Theft Auto VI";
+    public static void Info(IWin32Window owner, string text, string title = null)
+    {
+        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("确定") })) d.ShowDialog(owner);
+    }
+    public static bool Confirm(IWin32Window owner, string text, string title = null)
+    {
+        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("是"), L.T("否") })) return d.ShowDialog(owner) == DialogResult.OK;
+    }
+    public static int Ask3(IWin32Window owner, string text, string title = null)
+    {
+        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("是"), L.T("否"), L.T("取消") })) { d.ShowDialog(owner); return d.Choice; }
+    }
+}
 class GtaForm : Form
 {
-    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14;
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15;
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
@@ -759,6 +897,7 @@ class GtaForm : Form
     string updateUrl = "";
     bool updateAvailable;
     string updateStatus = "正在检查更新…";
+    string primaryBusyText = "";
     Rectangle drawerRect, logRect;
     LauncherConfig cfg;
 
@@ -879,7 +1018,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(360), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "导入配置", Id = ID_IMPORT, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(418), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "使用说明", Id = ID_HELP, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(418), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "离线更新包", Id = ID_UPDATE, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "日志", Id = ID_LOG, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "获取游戏本体", Id = ID_GAMELINK, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120), LarpLauncher.S(26), LarpLauncher.S(88), LarpLauncher.S(36)), Text = "收起", Id = ID_SHEET, Drawer = true });
 
         logBox.Multiline = true;
@@ -978,11 +1117,12 @@ class GtaForm : Form
     {
         if (Process.GetProcessesByName("larp").Length > 0)
         {
-            MessageBox.Show(L.T("游戏正在运行，请先退出游戏再更新。"), "Grand Theft Auto VI");
+            Dlg.Info(this, L.T("游戏正在运行，请先退出游戏再更新。"));
             return;
         }
         string tag = latestTag, url = updateUrl;
         LarpLauncher.Busy = true;
+        primaryBusyText = "正在更新…";
         updateStatus = "正在下载 " + tag + " …";
         Invalidate();
         Thread t = new Thread(delegate ()
@@ -1006,6 +1146,7 @@ class GtaForm : Form
                 {
                     localVer = Updater.LocalVersion(LarpLauncher.Root);
                     updateAvailable = false;
+                    primaryBusyText = "";
                     LarpLauncher.Busy = false;
                     updateStatus = L.T("已更新到 ") + tag + "（" + detail + L.T("），重启游戏生效");
                     Invalidate();
@@ -1017,10 +1158,11 @@ class GtaForm : Form
                 try { File.Delete(tmp); } catch { }
                 BeginInvoke((MethodInvoker)delegate
                 {
+                    primaryBusyText = "";
                     LarpLauncher.Busy = false;
                     updateStatus = L.T("更新失败：") + ex.Message;
                     Invalidate();
-                    MessageBox.Show(L.T("更新失败：") + ex.Message + "\n\n可以在「设置」里用「离线更新包」手动覆盖。", "Grand Theft Auto VI");
+                    Dlg.Info(this, L.T("更新失败：") + ex.Message + "\n\n可以在「设置」里用「离线更新包」手动覆盖。");
                 });
             }
         });
@@ -1142,6 +1284,22 @@ class GtaForm : Form
         }
     }
 
+    void OpenGameLink()
+    {
+        const string url = "https://pan.quark.cn/s/e78898b86ed4";
+        const string code = "6U3f";
+        try { Clipboard.SetText(code); } catch { }
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Dlg.Info(this, L.T("启动失败: ") + ex.Message);
+            return;
+        }
+        Dlg.Info(this, L.T("已在浏览器打开夸克网盘（pan.quark.cn），提取码 6U3f 已复制到剪贴板。"));
+    }
     void PaintLang(Graphics g)
     {
         bool hover = langRect.Contains(PointToClient(Cursor.Position));
@@ -1190,7 +1348,9 @@ class GtaForm : Form
         bool needConfig = primary && !HasGame;
         bool needInstall = primary && HasGame && !HasLarp;
         bool asUpdate = primary && HasLarp && updateAvailable && !LarpLauncher.Busy;
+        bool busyPrimary = primary && LarpLauncher.Busy && primaryBusyText.Length > 0;
         string label = b.Text;
+        if (busyPrimary) label = L.T(primaryBusyText);
 
         if (primary)
         {
@@ -1201,7 +1361,8 @@ class GtaForm : Form
         Color fill;
         if (primary)
         {
-            if (needConfig) fill = b.Hover ? Color.FromArgb(120, 170, 255) : Color.FromArgb(70, 130, 235);
+            if (busyPrimary) fill = Color.FromArgb(125, 96, 98, 112);
+            else if (needConfig) fill = b.Hover ? Color.FromArgb(120, 170, 255) : Color.FromArgb(70, 130, 235);
             else if (needInstall || asUpdate) fill = b.Hover ? Color.FromArgb(255, 200, 90) : Color.FromArgb(255, 168, 40);
             else fill = b.Hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111);
         }
@@ -1243,8 +1404,7 @@ class GtaForm : Form
             if (b.Drawer && !drawerOpen) continue;
             if (!drawerOpen && (b.Id == ID_SHEET)) continue;
             if (drawerOpen && (b.Id == ID_MIN || b.Id == ID_CLOSE || b.Id == ID_DRAWER)) continue;
-            if (b.Id == ID_LOG && !logVisible) continue;
-            if (b.Id == ID_RECHECK && !HasLarp) continue;
+                if (b.Id == ID_RECHECK && !HasLarp) continue;
             if (b.Rect.Contains(p)) return b;
         }
         return null;
@@ -1329,14 +1489,14 @@ class GtaForm : Form
             case ID_EXPORT: DoExport(); break;
             case ID_IMPORT: DoImport(); break;
             case ID_HELP: DoHelp(); break;
-            case ID_LOG: ToggleLog(); break;
             case ID_UPDATE: new UpdateDialog(LarpLauncher.Root).ShowDialog(this); break;
             case ID_RECHECK: Recheck(); break;
             case ID_SHEET: drawerOpen = false; logBox.Visible = false; Invalidate(); break;
             case ID_DRAWER: drawerOpen = !drawerOpen; if (!drawerOpen) { logBox.Visible = false; langOpen = false; } Invalidate(); break;
+            case ID_GAMELINK: OpenGameLink(); break;
             case ID_MIN: WindowState = FormWindowState.Minimized; break;
             case ID_CLOSE:
-                if (LarpLauncher.Busy) { MessageBox.Show("游戏运行中，先退出游戏。", "Grand Theft Auto VI"); return; }
+                if (LarpLauncher.Busy) { Dlg.Info(this, L.T("游戏运行中，先退出游戏。")); return; }
                 Close(); break;
         }
     }
@@ -1364,7 +1524,7 @@ class GtaForm : Form
             fbd.ShowNewFolderButton = false;
             if (fbd.ShowDialog() != DialogResult.OK) return;
             string p = Path.GetFullPath(fbd.SelectedPath);
-            if (!File.Exists(Path.Combine(p, "bin", "larp.exe"))) { MessageBox.Show(L.T("这个文件夹里没有 bin\\larp.exe。"), "Grand Theft Auto VI"); return; }
+            if (!File.Exists(Path.Combine(p, "bin", "larp.exe"))) { Dlg.Info(this, L.T("这个文件夹里没有 bin\\larp.exe。")); return; }
             LarpLauncher.Root = p;
             cfg.LarpDir = p;
             try { if (!string.Equals(p, LarpLauncher.ExeDir, StringComparison.OrdinalIgnoreCase)) File.WriteAllText(Path.Combine(LarpLauncher.ExeDir, "larp-dir.txt"), p, new UTF8Encoding(false)); } catch { }
@@ -1384,7 +1544,7 @@ class GtaForm : Form
             fbd.ShowNewFolderButton = false;
             if (fbd.ShowDialog() != DialogResult.OK) return;
             string p = Path.GetFullPath(fbd.SelectedPath);
-            if (!File.Exists(Path.Combine(p, "game_scarlett_master.exe"))) { MessageBox.Show(L.T("这个文件夹里没有 game_scarlett_master.exe。"), "Grand Theft Auto VI"); return; }
+            if (!File.Exists(Path.Combine(p, "game_scarlett_master.exe"))) { Dlg.Info(this, L.T("这个文件夹里没有 game_scarlett_master.exe。")); return; }
             LarpLauncher.GameDir = p;
             cfg.GameDir = p;
             if (HasLarp)
@@ -1406,7 +1566,7 @@ class GtaForm : Form
             sfd.FileName = "larp-config-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".zip";
             if (sfd.ShowDialog() != DialogResult.OK) return;
             int n = LarpLauncher.ExportTo(sfd.FileName);
-            if (n < 0) MessageBox.Show(L.T("导出失败。"), "Grand Theft Auto VI");
+            if (n < 0) Dlg.Info(this, L.T("导出失败。"));
             else Log(L.T("已导出 ") + n + L.T("个配置文件: ") + sfd.FileName);
         }
     }
@@ -1419,20 +1579,19 @@ class GtaForm : Form
             ofd.Filter = "Larp 配置 (*.zip)|*.zip|所有文件 (*.*)|*.*";
             if (ofd.ShowDialog() != DialogResult.OK) return;
             int n = LarpLauncher.ImportFrom(ofd.FileName);
-            if (n < 0) MessageBox.Show(L.T("导入失败。"), "Grand Theft Auto VI");
+            if (n < 0) Dlg.Info(this, L.T("导入失败。"));
             else Log(L.T("已导入 ") + n + L.T("个配置文件（旧文件备份 .bak-时间），重启游戏生效。"));
         }
     }
 
     void DoHelp()
     {
-        MessageBox.Show(
+        Dlg.Info(this,
             L.T("开始游戏：按当前配置启动（首次会补齐画面配置、修 NVIDIA 着色器堆）。\n\n") +
-            L.T("设置抽屉里可：改 Larp/游戏目录、导出/导入配置、看日志。\n\n") +
+            L.T("设置抽屉里可：改 Larp/游戏目录、导出/导入配置、获取游戏本体与更新。\n\n") +
             L.T("导出：settings.ini（画面）+ controls.ini（按键鼠标）+ options.ini 打包 zip。\n") +
             "导入：读取 zip 覆盖（旧文件自动备份），换电脑时用。\n\n" +
-            L.T("游戏内：F10 菜单，F9 帧率面板，F7 第一人称。地图鼠标已关，手柄优先。"),
-            L.T("使用说明"));
+            L.T("游戏内：F10 菜单，F9 帧率面板，F7 第一人称。地图鼠标已关，手柄优先。"));
     }
 
     void ConfigureGame()
@@ -1443,7 +1602,7 @@ class GtaForm : Form
             fbd.ShowNewFolderButton = false;
             if (fbd.ShowDialog() != DialogResult.OK) return;
             string p = Path.GetFullPath(fbd.SelectedPath);
-            if (!Updater.IsGameDir(p)) { MessageBox.Show(L.T("这个文件夹里没有 game_scarlett_master.exe。"), "Grand Theft Auto VI"); return; }
+            if (!Updater.IsGameDir(p)) { Dlg.Info(this, L.T("这个文件夹里没有 game_scarlett_master.exe。")); return; }
             LarpLauncher.GameDir = p;
             cfg.GameDir = p;
             cfg.Save();
@@ -1464,14 +1623,14 @@ class GtaForm : Form
                 return;
             }
 
-            DialogResult r = MessageBox.Show(
+            int r = Dlg.Ask3(this,
                 L.T("游戏目录里没有找到 Larp（bin\\larp.exe）。\n\n") +
                 L.T("「是」：联网下载并安装 Larp（GitHub FULL 包，自动解压到游戏目录）\n") +
                 L.T("「否」：手动选择已有的 Larp 文件夹\n") +
                 L.T("「取消」：稍后再说"),
-                L.T("配置游戏"), MessageBoxButtons.YesNoCancel);
-            if (r == DialogResult.Yes) InstallLarp();
-            else if (r == DialogResult.No) SelectLarp();
+                L.T("配置游戏"));
+            if (r == 0) InstallLarp();
+            else if (r == 1) SelectLarp();
         }
     }
 
@@ -1479,9 +1638,10 @@ class GtaForm : Form
     {
         if (!HasGame) { ConfigureGame(); return; }
         if (LarpLauncher.Busy) return;
-        if (MessageBox.Show(L.T("将从 GitHub 下载 Larp FULL 包并安装到：\n") + Path.Combine(LarpLauncher.GameDir, "Larp") + L.T("\n\n继续？（国内网络会自动走代理）"),
-            L.T("安装 Larp"), MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        if (!Dlg.Confirm(this, L.T("将从 GitHub 下载 Larp FULL 包并安装到：\n") + Path.Combine(LarpLauncher.GameDir, "Larp") + L.T("\n\n继续？（国内网络会自动走代理）"),
+            L.T("安装 Larp"))) return;
         LarpLauncher.Busy = true;
+        primaryBusyText = "正在安装…";
         updateStatus = L.T("正在获取 Larp 最新版本…");
         Invalidate();
         Thread t = new Thread(delegate ()
@@ -1507,6 +1667,7 @@ class GtaForm : Form
                 try { File.Delete(tmp); } catch { }
                 BeginInvoke((MethodInvoker)delegate
                 {
+                    primaryBusyText = "";
                     LarpLauncher.Root = installed;
                     cfg.LarpDir = installed;
                     cfg.Save();
@@ -1520,10 +1681,11 @@ class GtaForm : Form
                 try { File.Delete(tmp); } catch { }
                 BeginInvoke((MethodInvoker)delegate
                 {
+                    primaryBusyText = "";
                     LarpLauncher.Busy = false;
                     updateStatus = L.T("安装失败：") + ex.Message;
                     Invalidate();
-                    MessageBox.Show(L.T("安装 Larp 失败：") + ex.Message + L.T("\n\n可手动下载 FULL 包解压到游戏目录，再在设置里选择 Larp 目录。"), "Grand Theft Auto VI");
+                    Dlg.Info(this, L.T("安装 Larp 失败：") + ex.Message + L.T("\n\n可手动下载 FULL 包解压到游戏目录，再在设置里选择 Larp 目录。"));
                 });
             }
         });
@@ -1534,7 +1696,7 @@ class GtaForm : Form
     {
         if (LarpLauncher.GameDir == null || !File.Exists(Path.Combine(LarpLauncher.GameDir, "game_scarlett_master.exe")))
         {
-            MessageBox.Show(L.T("还没有指定有效的游戏目录，请打开右上角「设置」选择。"), "Grand Theft Auto VI");
+            Dlg.Info(this, L.T("还没有指定有效的游戏目录，请打开右上角「设置」选择。"));
             return;
         }
         LarpLauncher.Busy = true;
@@ -1609,7 +1771,7 @@ class GtaForm : Form
             }
             catch (Exception ex)
             {
-                try { BeginInvoke((MethodInvoker)delegate { MessageBox.Show(L.T("启动失败: ") + ex.Message, "Grand Theft Auto VI"); }); } catch { }
+                try { BeginInvoke((MethodInvoker)delegate { Dlg.Info(this, L.T("启动失败: ") + ex.Message); }); } catch { }
             }
             try
             {
