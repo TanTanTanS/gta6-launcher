@@ -1425,7 +1425,7 @@ class GtaForm : Form
                 g.ResetClip();
             }
         }
-        TextRenderer.DrawText(g, "Grand Theft Auto VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Point(LarpLauncher.S(142), LarpLauncher.S(40)), Color.White);
+        TextRenderer.DrawText(g, "Grand Theft Auto VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Rectangle(LarpLauncher.S(142), LarpLauncher.S(36), LarpLauncher.S(860), LarpLauncher.S(84)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
 
 
         // 未配置提示
