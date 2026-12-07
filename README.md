@@ -99,7 +99,10 @@ If you are offline or GitHub is unreachable: download a `larp-*-windows-UPDATE.z
 
 ![Game files button](docs/screenshots/game-files.jpg)
 
-**Settings → Get game files** opens the Quark Drive share page in your default browser and copies the extraction code **6U3f** to the clipboard. Paste it on the share page to access the game files.
+**Settings → Get game files** opens the Quark Drive share page in your default browser and copies the extraction code **37LA** to the clipboard. Paste it on the share page to access the game files.
+
+- Share link: <https://pan.quark.cn/s/b7668b9db1ac>
+- Extraction code: **37LA**
 
 > The share link belongs to its uploader. Nothing is bundled with this launcher.
 
@@ -198,7 +201,7 @@ MIT — see [LICENSE](LICENSE).
 - **离线更新**：设置里「离线更新包」可手动选本地 `larp-*-windows-UPDATE.zip`
 - **安全覆盖**：`data/`、`cache/`、`logs/`、存档不动；`options.ini` / `controls.ini` / `game-dir.txt` 自动备份 `.bak-时间`
 - **自动开局**：把游戏窗口切到前台、摘掉输入法（中文输入法会吃掉按键），自动按 **F**（选择账户）、**Shift**（PLAYER 确认）
-- **获取游戏本体**：设置里一键打开夸克网盘分享页，并自动复制提取码 **6U3f**
+- **获取游戏本体**：设置里一键打开夸克网盘分享页，并自动复制提取码 **37LA**
 - **纯自绘界面**：透明窗口按钮、版本/更新状态行、Larp 帧率显示
 
 ### 环境要求
@@ -262,7 +265,10 @@ MIT — see [LICENSE](LICENSE).
 「设置 → 获取游戏本体」会：
 
 1. 用系统默认浏览器打开夸克网盘分享页
-2. 自动把提取码 **6U3f** 复制到剪贴板
+2. 自动把提取码 **37LA** 复制到剪贴板
+
+- 分享链接：<https://pan.quark.cn/s/b7668b9db1ac>
+- 提取码：**37LA**
 
 到网页粘贴提取码即可。分享链接归上传者所有，启动器本身不附带任何游戏文件。
 
@@ -355,7 +361,7 @@ MIT，见 [LICENSE](LICENSE)。
 2. 放到任意位置，第一次**以系統管理員身分執行一次**（設定 NVIDIA 著色器堆，避免 `0x887A0005` 崩潰）
 3. 依按鈕提示操作：**設定遊戲** → **安裝 Larp** → **開始遊戲**
 4. 遊戲內：F10 開啟 Larp 選單，F9 顯示幀率；帳號畫面按 F（選擇帳戶）、Shift（PLAYER 確認），啟動器會自動按
-5. 設定抽屜可切換語言、匯出／匯入設定、離線更新、**取得遊戲本體**（夸克網盤，提取碼 6U3f 自動複製）
+5. 設定抽屜可切換語言、匯出／匯入設定、離線更新、**取得遊戲本體**（夸克網盤，提取碼 37LA 自動複製）
 
 ---
 
@@ -369,7 +375,7 @@ MIT，见 [LICENSE](LICENSE)。
 2. Положите в любое место и **один раз запустите от имени администратора** (настройка кучи шейдеров NVIDIA, чтобы не было `0x887A0005`)
 3. Жмите кнопку по подсказкам: **Настроить игру** → **Установить Larp** → **Играть**
 4. В игре: F10 — меню Larp, F9 — панель FPS; на экране аккаунта лаунчер сам нажмёт F (выбор аккаунта) и Shift (подтверждение PLAYER)
-5. В настройках: смена языка, экспорт/импорт конфигурации, офлайн-обновление, **Получить файлы игры** (Quark Drive, код 6U3f копируется автоматически)
+5. В настройках: смена языка, экспорт/импорт конфигурации, офлайн-обновление, **Получить файлы игры** (Quark Drive, код 37LA копируется автоматически)
 
 ---
 
@@ -383,7 +389,7 @@ Lanceur monofichier pour **larp** — la couche de compatibilité GTA VI (Xbox S
 2. Placez-le où vous voulez et **lancez-le une fois en administrateur** (réglage du tas de shaders NVIDIA pour éviter `0x887A0005`)
 3. Suivez le bouton : **Configurer le jeu** → **Installer Larp** → **Jouer**
 4. En jeu : F10 ouvre le menu Larp, F9 le panneau FPS ; sur l'écran de compte, le lanceur appuie sur F (choix du compte) puis Shift (confirmation PLAYER)
-5. Dans les réglages : langue, export/import de config, mise à jour hors ligne, **Obtenir les fichiers du jeu** (Quark Drive, code 6U3f copié automatiquement)
+5. Dans les réglages : langue, export/import de config, mise à jour hors ligne, **Obtenir les fichiers du jeu** (Quark Drive, code 37LA copié automatiquement)
 
 ---
 
@@ -397,4 +403,4 @@ Lanceur monofichier pour **larp** — la couche de compatibilité GTA VI (Xbox S
 2. 任意の場所に置き、初回のみ**管理者として実行**（NVIDIA シェーダーヒープ設定、`0x887A0005` 対策）
 3. ボタンの案内どおりに：**ゲームを設定** → **Larp をインストール** → **ゲーム開始**
 4. ゲーム内：F10 で Larp メニュー、F9 でフレームレート表示。アカウント画面では F（アカウント選択）→ Shift（PLAYER 確認）を自動入力
-5. 設定パネル：言語切替、設定のエクスポート／インポート、オフライン更新、**ゲーム本体を取得**（Quark ドライブ、コード 6U3f を自動コピー）
+5. 設定パネル：言語切替、設定のエクスポート／インポート、オフライン更新、**ゲーム本体を取得**（Quark ドライブ、コード 37LA を自動コピー）

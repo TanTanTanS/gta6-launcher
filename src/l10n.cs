@@ -145,7 +145,7 @@ static class L
         d["正在更新…"] = new string[] { "正在更新…", "Updating…", "Обновление…", "Mise à jour…", "更新中…" };
         d["正在安装…"] = new string[] { "正在安裝…", "Installing…", "Установка…", "Installation…", "インストール中…" };
         d["获取游戏本体"] = new string[] { "取得遊戲本體", "Get game files", "Получить файлы игры", "Obtenir les fichiers du jeu", "ゲーム本体を取得" };
-        d["已在浏览器打开夸克网盘（pan.quark.cn），提取码 6U3f 已复制到剪贴板。"] = new string[] { "已在瀏覽器開啟夸克網盤（pan.quark.cn），提取碼 6U3f 已複製到剪貼簿。", "Opened the Quark drive link in your browser (pan.quark.cn). Code 6U3f copied to clipboard.", "Ссылка на Quark открыта в браузере (pan.quark.cn). Код 6U3f скопирован.", "Lien Quark ouvert dans le navigateur (pan.quark.cn). Code 6U3f copié.", "ブラウザで Quark のリンクを開きました（pan.quark.cn）。コード 6U3f をコピーしました。" };
+        d["已在浏览器打开夸克网盘（pan.quark.cn），提取码 37LA 已复制到剪贴板。"] = new string[] { "已在瀏覽器開啟夸克網盤（pan.quark.cn），提取碼 37LA 已複製到剪貼簿。", "Opened the Quark drive link in your browser (pan.quark.cn). Code 37LA copied to clipboard.", "Ссылка на Quark открыта в браузере (pan.quark.cn). Код 37LA скопирован.", "Lien Quark ouvert dans le navigateur (pan.quark.cn). Code 37LA copié.", "ブラウザで Quark のリンクを開きました（pan.quark.cn）。コード 37LA をコピーしました。" };
         d["确定"] = new string[] { "確定", "OK", "ОК", "OK", "OK" };
         d["是"] = new string[] { "是", "Yes", "Да", "Oui", "はい" };
         d["否"] = new string[] { "否", "No", "Нет", "Non", "いいえ" };

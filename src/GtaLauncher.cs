@@ -1286,8 +1286,8 @@ class GtaForm : Form
 
     void OpenGameLink()
     {
-        const string url = "https://pan.quark.cn/s/e78898b86ed4";
-        const string code = "6U3f";
+        const string url = "https://pan.quark.cn/s/b7668b9db1ac";
+        const string code = "37LA";
         try { Clipboard.SetText(code); } catch { }
         try
         {
@@ -1298,7 +1298,7 @@ class GtaForm : Form
             Dlg.Info(this, L.T("启动失败: ") + ex.Message);
             return;
         }
-        Dlg.Info(this, L.T("已在浏览器打开夸克网盘（pan.quark.cn），提取码 6U3f 已复制到剪贴板。"));
+        Dlg.Info(this, L.T("已在浏览器打开夸克网盘（pan.quark.cn），提取码 37LA 已复制到剪贴板。"));
     }
     void PaintLang(Graphics g)
     {
