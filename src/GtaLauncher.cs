@@ -1182,8 +1182,8 @@ class GtaForm : Form
         logRect = new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(588), LarpLauncher.S(456), H - LarpLauncher.S(588) - LarpLauncher.S(32));
 
         // 主界面：左下角开始游戏
-        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(168), LarpLauncher.S(360), LarpLauncher.S(80)), Text = "开始游戏", Id = ID_PLAY });
-        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(84), LarpLauncher.S(44), LarpLauncher.S(44)), Text = "↻", Id = ID_RECHECK });
+        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(166), LarpLauncher.S(336), LarpLauncher.S(70)), Text = "开始游戏", Id = ID_PLAY });
+        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(88), LarpLauncher.S(36), LarpLauncher.S(36)), Text = "↻", Id = ID_RECHECK });
         // 右上角：设置 / 最小化 / 关闭
         int by = LarpLauncher.S(20), bh = LarpLauncher.S(38);
         buttons.Add(new Btn { Rect = new Rectangle(W - LarpLauncher.S(188), by, LarpLauncher.S(88), bh), Text = "设置", Id = ID_DRAWER });
@@ -1439,7 +1439,7 @@ class GtaForm : Form
 
         // 状态（左下按钮上方）
         TextRenderer.DrawText(g, L.T(status), new Font("Microsoft YaHei UI", 10f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(206)), Color.FromArgb(235, 210, 212, 224));
-        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9.5f), new Point(LarpLauncher.S(98), H - LarpLauncher.S(72)), Color.FromArgb(225, 210, 214, 226));
+        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(88), H - LarpLauncher.S(88), LarpLauncher.S(560), LarpLauncher.S(36)), updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
         // 底部提示（右下角）
         string hint = L.T("F10 游戏内菜单 · F9 帧率面板 · 地图鼠标已关");
@@ -1612,20 +1612,18 @@ class GtaForm : Form
         {
             if (!HasLarp) return;
             Rectangle cr = b.Rect;
-            if (b.Hover || updateAvailable)
+            if (b.Hover) { using (SolidBrush sb = new SolidBrush(Color.FromArgb(45, 255, 255, 255))) g.FillEllipse(sb, cr); }
+            if (updateAvailable || b.Hover)
             {
-                Color cf = updateAvailable ? Color.FromArgb(140, 255, 168, 40) : Color.FromArgb(110, 255, 255, 255);
-                using (SolidBrush sb = new SolidBrush(cf)) g.FillEllipse(sb, cr);
+                Color ring = updateAvailable ? Color.FromArgb(230, 255, 168, 40) : Color.FromArgb(130, 255, 255, 255);
+                using (Pen p = new Pen(ring, Math.Max(1f, (float)LarpLauncher.S(1)))) g.DrawEllipse(p, cr);
             }
-            using (Font f2 = new Font("Segoe UI Symbol", 13f))
-            {
-                TextRenderer.DrawText(g, "↻", f2, new Rectangle(cr.X + 1, cr.Y + 2, cr.Width, cr.Height), Color.FromArgb(150, 0, 0, 0), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                TextRenderer.DrawText(g, "↻", f2, cr, updateAvailable ? Color.FromArgb(255, 200, 90) : Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            }
+            using (Font f2 = new Font("Segoe UI Symbol", 12f))
+                TextRenderer.DrawText(g, "↻", f2, cr, updateAvailable ? Color.FromArgb(255, 190, 70) : Color.FromArgb(235, 240, 242, 250), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             return;
         }
 
-        Font f = primary ? new Font("Microsoft YaHei UI", 20f, FontStyle.Bold)
+        Font f = primary ? new Font("Microsoft YaHei UI", 18f, FontStyle.Bold)
                          : (topRight ? new Font("Segoe UI", 10f) : new Font("Microsoft YaHei UI", 10.5f));
         Color tc = primary || topRight ? Color.White : Color.FromArgb(240, 238, 240, 246);
         if (topRight)
