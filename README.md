@@ -1,4 +1,4 @@
-# GTA6 Launcher
+﻿# GTA6 Launcher
 
 A single-exe launcher for **larp** — the community-enhanced Xbox Series → Windows compatibility layer for *Grand Theft Auto VI* (title id `7952987A`).
 
@@ -343,3 +343,58 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ### 许可
 
 MIT，见 [LICENSE](LICENSE)。
+---
+
+## 繁體中文
+
+**larp**（GTA VI Xbox Series → Windows 相容層）的單檔啟動器：暗色 GTA VI 風格介面、六語系、自動安裝／更新 Larp、自動通過帳號選擇畫面、內建遊戲本體分享連結按鈕。
+
+### 使用方式
+
+1. 到 [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest) 下載 `GTA6-Launcher.exe`
+2. 放到任意位置，第一次**以系統管理員身分執行一次**（設定 NVIDIA 著色器堆，避免 `0x887A0005` 崩潰）
+3. 依按鈕提示操作：**設定遊戲** → **安裝 Larp** → **開始遊戲**
+4. 遊戲內：F10 開啟 Larp 選單，F9 顯示幀率；帳號畫面按 F（選擇帳戶）、Shift（PLAYER 確認），啟動器會自動按
+5. 設定抽屜可切換語言、匯出／匯入設定、離線更新、**取得遊戲本體**（夸克網盤，提取碼 6U3f 自動複製）
+
+---
+
+## Русский
+
+Одностраничный лаунчер для **larp** — слоя совместимости GTA VI (Xbox Series → Windows). Тёмный интерфейс в стиле GTA VI, 6 языков, автоматическая установка и обновление Larp, автоматическое прохождение экрана выбора аккаунта, кнопка ссылки на файлы игры.
+
+### Как пользоваться
+
+1. Скачайте `GTA6-Launcher.exe` из [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest)
+2. Положите в любое место и **один раз запустите от имени администратора** (настройка кучи шейдеров NVIDIA, чтобы не было `0x887A0005`)
+3. Жмите кнопку по подсказкам: **Настроить игру** → **Установить Larp** → **Играть**
+4. В игре: F10 — меню Larp, F9 — панель FPS; на экране аккаунта лаунчер сам нажмёт F (выбор аккаунта) и Shift (подтверждение PLAYER)
+5. В настройках: смена языка, экспорт/импорт конфигурации, офлайн-обновление, **Получить файлы игры** (Quark Drive, код 6U3f копируется автоматически)
+
+---
+
+## Français
+
+Lanceur monofichier pour **larp** — la couche de compatibilité GTA VI (Xbox Series → Windows). Interface sombre façon GTA VI, 6 langues, installation/mise à jour automatique de Larp, passage automatique de l'écran de sélection de compte, bouton de lien vers les fichiers du jeu.
+
+### Utilisation
+
+1. Téléchargez `GTA6-Launcher.exe` depuis [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest)
+2. Placez-le où vous voulez et **lancez-le une fois en administrateur** (réglage du tas de shaders NVIDIA pour éviter `0x887A0005`)
+3. Suivez le bouton : **Configurer le jeu** → **Installer Larp** → **Jouer**
+4. En jeu : F10 ouvre le menu Larp, F9 le panneau FPS ; sur l'écran de compte, le lanceur appuie sur F (choix du compte) puis Shift (confirmation PLAYER)
+5. Dans les réglages : langue, export/import de config, mise à jour hors ligne, **Obtenir les fichiers du jeu** (Quark Drive, code 6U3f copié automatiquement)
+
+---
+
+## 日本語
+
+**larp**（GTA VI Xbox Series → Windows 互換レイヤー）用の単体 exe ランチャーです。GTA VI 風のダーク UI、6 言語対応、Larp の自動インストール／更新、アカウント選択画面の自動突破、ゲーム本体の共有リンクボタンを備えています。
+
+### 使い方
+
+1. [Releases](https://github.com/TanTanTanS/gta6-launcher/releases/latest) から `GTA6-Launcher.exe` をダウンロード
+2. 任意の場所に置き、初回のみ**管理者として実行**（NVIDIA シェーダーヒープ設定、`0x887A0005` 対策）
+3. ボタンの案内どおりに：**ゲームを設定** → **Larp をインストール** → **ゲーム開始**
+4. ゲーム内：F10 で Larp メニュー、F9 でフレームレート表示。アカウント画面では F（アカウント選択）→ Shift（PLAYER 確認）を自動入力
+5. 設定パネル：言語切替、設定のエクスポート／インポート、オフライン更新、**ゲーム本体を取得**（Quark ドライブ、コード 6U3f を自動コピー）
