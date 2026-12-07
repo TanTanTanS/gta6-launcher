@@ -1394,13 +1394,25 @@ class GtaForm : Form
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.DrawImage(LarpLauncher.Bg, (W - iw) / 2, (H - ih) / 2, iw, ih);
         }
-        using (LinearGradientBrush br = new LinearGradientBrush(new Rectangle(0, 0, Math.Max(2, (int)(W * 0.62)), Math.Max(2, H)),
+        using (LinearGradientBrush br = new LinearGradientBrush(new Rectangle(0, 0, Math.Max(2, W), Math.Max(2, H)),
             Color.FromArgb(225, 6, 6, 11), Color.FromArgb(0, 6, 6, 11), LinearGradientMode.Horizontal))
-            g.FillRectangle(br, 0, 0, (int)(W * 0.62), H);
+        {
+            ColorBlend cb = new ColorBlend(3);
+            cb.Colors = new Color[] { Color.FromArgb(225, 6, 6, 11), Color.FromArgb(0, 6, 6, 11), Color.FromArgb(0, 6, 6, 11) };
+            cb.Positions = new float[] { 0f, 0.62f, 1f };
+            br.InterpolationColors = cb;
+            g.FillRectangle(br, 0, 0, W, H);
+        }
         int gh = (int)(H * 0.32);
-        using (LinearGradientBrush br2 = new LinearGradientBrush(new Rectangle(0, H - gh, W, Math.Max(2, gh)),
+        using (LinearGradientBrush br2 = new LinearGradientBrush(new Rectangle(0, 0, Math.Max(2, W), Math.Max(2, H)),
             Color.FromArgb(0, 0, 0, 0), Color.FromArgb(200, 0, 0, 0), LinearGradientMode.Vertical))
-            g.FillRectangle(br2, 0, H - gh, W, gh);
+        {
+            ColorBlend cb2 = new ColorBlend(3);
+            cb2.Colors = new Color[] { Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), Color.FromArgb(200, 0, 0, 0) };
+            cb2.Positions = new float[] { 0f, 1f - (float)gh / Math.Max(1, H), 1f };
+            br2.InterpolationColors = cb2;
+            g.FillRectangle(br2, 0, 0, W, H);
+        }
 
         // 标志 + 标题
         if (LarpLauncher.Logo != null)
