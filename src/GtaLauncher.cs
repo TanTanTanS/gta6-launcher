@@ -1425,10 +1425,7 @@ class GtaForm : Form
                 g.ResetClip();
             }
         }
-        TextRenderer.DrawText(g, "GRAND THEFT AUTO VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Point(LarpLauncher.S(142), LarpLauncher.S(40)), Color.White);
-        string lv = (localVer ?? "").TrimStart('v', 'V');
-        string subLine = L.T("Larp 社区增强版") + (lv.Length > 0 ? " v" + lv : "") + L.T(" · 画面已调优 · 手柄优先");
-        TextRenderer.DrawText(g, subLine, new Font("Microsoft YaHei UI", 10.5f), new Point(LarpLauncher.S(144), LarpLauncher.S(92)), Color.FromArgb(235, 236, 238, 245));
+        TextRenderer.DrawText(g, "Grand Theft Auto VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Point(LarpLauncher.S(142), LarpLauncher.S(40)), Color.White);
 
 
         // 未配置提示
