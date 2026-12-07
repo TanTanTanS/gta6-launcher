@@ -1492,10 +1492,14 @@ class GtaForm : Form
         return (vendor == null || vendor.Length == 0 || vendor == "未知" ? "" : vendor + " ") + name;
     }
 
+    static void DrawPlainText(Graphics g, string text, Font f, Rectangle r, Color c, TextFormatFlags flags)
+    {
+        TextRenderer.DrawText(g, text, f, r, c, flags);
+    }
     void PaintHwInfo(Graphics g)
     {
         int W = ClientSize.Width, H = ClientSize.Height;
-        int cw = LarpLauncher.S(620), rowH = LarpLauncher.S(34), titleH = LarpLauncher.S(34);
+        int cw = LarpLauncher.S(520), rowH = LarpLauncher.S(36), titleH = LarpLauncher.S(36);
         string[][] rows = new string[][] {
             new string[] { L.T("显卡"), WithVendor(HardwareInfo.GpuVendor, HardwareInfo.GpuName) },
             new string[] { L.T("处理器"), WithVendor(HardwareInfo.CpuVendor, HardwareInfo.CpuName) },
@@ -1504,24 +1508,20 @@ class GtaForm : Form
             new string[] { L.T("系统"), HardwareInfo.OsText },
         };
         int ch = titleH + rows.Length * rowH + LarpLauncher.S(14);
-        Rectangle card = new Rectangle(W - cw - LarpLauncher.S(40), (H - ch) / 2, cw, ch);
-        FillRound(g, card, LarpLauncher.S(14), Color.FromArgb(170, 12, 12, 18));
-        StrokeRound(g, card, LarpLauncher.S(14), Color.FromArgb(75, 255, 255, 255));
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 45, 111)))
-            g.FillRectangle(b, card.X + LarpLauncher.S(18), card.Y + LarpLauncher.S(17), LarpLauncher.S(4), LarpLauncher.S(16));
-        TextRenderer.DrawText(g, L.T("本机配置"), new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold),
-            new Rectangle(card.X + LarpLauncher.S(32), card.Y + LarpLauncher.S(8), card.Width - LarpLauncher.S(48), titleH),
-            Color.FromArgb(235, 235, 238, 245), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-        int y = card.Y + titleH + LarpLauncher.S(8);
+        int x = W - cw - LarpLauncher.S(40), y = (H - ch) / 2;
+        Font titleFont = new Font("Microsoft YaHei UI", 11.5f, FontStyle.Bold);
+        Font labelFont = new Font("Microsoft YaHei UI", 10f);
+        Font valueFont = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold);
+        DrawPlainText(g, L.T("本机配置"), titleFont, new Rectangle(x, y + LarpLauncher.S(6), cw, titleH),
+            Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        int yy = y + titleH + LarpLauncher.S(8);
         foreach (string[] r in rows)
         {
-            TextRenderer.DrawText(g, r[0], new Font("Microsoft YaHei UI", 9.5f),
-                new Rectangle(card.X + LarpLauncher.S(20), y, LarpLauncher.S(100), rowH),
-                Color.FromArgb(175, 195, 200, 214), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            TextRenderer.DrawText(g, r[1], new Font("Microsoft YaHei UI", 9f),
-                new Rectangle(card.X + LarpLauncher.S(120), y, card.Width - LarpLauncher.S(144), rowH),
+            DrawPlainText(g, r[0], labelFont, new Rectangle(x, yy, LarpLauncher.S(104), rowH),
+                Color.FromArgb(255, 255, 45, 111), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            DrawPlainText(g, r[1], valueFont, new Rectangle(x + LarpLauncher.S(104), yy, cw - LarpLauncher.S(104), rowH),
                 Color.White, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            y += rowH;
+            yy += rowH;
         }
     }
     void PaintLang(Graphics g)
