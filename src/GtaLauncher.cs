@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.88.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.88.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.89.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.89.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.88";
+    public const string LauncherVersion = "1.4.89";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -521,7 +521,7 @@ class Updater
                 string tag = vm.Groups[1].Value;
                 if (pre || tag.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0)
                     if (bestRc.Length == 0 || LarpVerNewer(tag, bestRc)) bestRc = tag;
-                if (StableOnly && pre) continue;
+                if (StableOnly && pre && tag.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (!IncludeRc && tag.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (pre || tag.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0)
                     if (bestRc.Length == 0 || LarpVerNewer(tag, bestRc)) bestRc = tag;
