@@ -1462,6 +1462,174 @@ class SaveManagerForm : Form
         }
     }
 }
+class BackgroundPickerForm : Form
+{
+    readonly Action<int> apply;
+    readonly List<Image> bgs;
+    int selected = -1;
+    readonly List<Panel> cells = new List<Panel>();
+
+    static GraphicsPath RoundedPath(Rectangle r, int rad)
+    {
+        GraphicsPath p = new GraphicsPath();
+        int dd = Math.Max(2, rad * 2);
+        if (dd > r.Width) dd = r.Width;
+        if (dd > r.Height) dd = r.Height;
+        p.AddArc(r.X, r.Y, dd, dd, 180, 90);
+        p.AddArc(r.Right - dd, r.Y, dd, dd, 270, 90);
+        p.AddArc(r.Right - dd, r.Bottom - dd, dd, dd, 0, 90);
+        p.AddArc(r.X, r.Bottom - dd, dd, dd, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    public BackgroundPickerForm(List<Image> backgrounds, int current, Action<int> applyAction)
+    {
+        bgs = backgrounds;
+        selected = current;
+        apply = applyAction;
+        Text = L.T("背景选择");
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterParent;
+        ShowInTaskbar = false;
+        KeyPreview = true;
+        BackColor = Color.FromArgb(18, 18, 26);
+        int cols = 4, cellW = LarpLauncher.S(200), cellH = LarpLauncher.S(148), gap = LarpLauncher.S(14);
+        int rows = (bgs.Count + 1 + cols - 1) / cols;
+        int w = LarpLauncher.S(24) * 2 + cols * cellW + (cols - 1) * gap;
+        int h = LarpLauncher.S(88) + rows * (cellH + gap) + LarpLauncher.S(56) + LarpLauncher.S(20);
+        Size = new Size(w, h);
+        try { using (GraphicsPath gp = RoundedPath(new Rectangle(0, 0, w, h), LarpLauncher.S(16))) Region = new Region(gp); } catch { }
+
+        Label lblTitle = new Label();
+        lblTitle.Text = L.T("背景选择");
+        lblTitle.Font = new Font("Microsoft YaHei UI", 15f, FontStyle.Bold);
+        lblTitle.ForeColor = Color.FromArgb(255, 45, 111);
+        lblTitle.AutoSize = false;
+        lblTitle.SetBounds(LarpLauncher.S(24), LarpLauncher.S(18), LarpLauncher.S(500), LarpLauncher.S(36));
+        lblTitle.MouseDown += delegate (object s2, MouseEventArgs e2) { if (e2.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } };
+        Controls.Add(lblTitle);
+
+        Label lblHint = new Label();
+        lblHint.Text = L.T("轮播") + " / " + L.T("背景");
+        lblHint.ForeColor = Color.FromArgb(170, 195, 200, 214);
+        lblHint.Font = new Font("Microsoft YaHei UI", 9f);
+        lblHint.SetBounds(LarpLauncher.S(24), LarpLauncher.S(56), LarpLauncher.S(700), LarpLauncher.S(20));
+        Controls.Add(lblHint);
+
+        int x0 = LarpLauncher.S(24), y0 = LarpLauncher.S(88);
+        int idx = 0;
+        AddCell(L.T("轮播"), MakeAutoThumb(), -1, x0, y0, cellW, cellH, gap, cols);
+        for (int i = 0; i < bgs.Count; i++)
+        {
+            idx++;
+            AddCell(L.T("背景") + " " + (i + 1), MakeThumb(bgs[i]), i, x0, y0, cellW, cellH, gap, cols);
+        }
+
+        Button btnClose = new Button();
+        btnClose.Text = L.T("关闭");
+        btnClose.SetBounds(w - LarpLauncher.S(24) - LarpLauncher.S(140), h - LarpLauncher.S(24) - LarpLauncher.S(40), LarpLauncher.S(140), LarpLauncher.S(40));
+        btnClose.FlatStyle = FlatStyle.Flat;
+        btnClose.FlatAppearance.BorderColor = Color.FromArgb(80, 84, 96);
+        btnClose.BackColor = Color.FromArgb(34, 34, 46);
+        btnClose.ForeColor = Color.White;
+        btnClose.Font = new Font("Microsoft YaHei UI", 10f);
+        btnClose.Click += delegate { Close(); };
+        Controls.Add(btnClose);
+
+        RefreshSelection();
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ReleaseCapture();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+    int cellCounter;
+
+    void AddCell(string label, Image thumb, int index, int x0, int y0, int cw, int ch, int gap, int cols)
+    {
+        int col = cellCounter % cols, row = cellCounter / cols;
+        cellCounter++;
+        Panel p = new Panel();
+        p.SetBounds(x0 + col * (cw + gap), y0 + row * (ch + gap), cw, ch);
+        p.BackColor = Color.FromArgb(30, 30, 40);
+        p.Padding = new Padding(LarpLauncher.S(4));
+        PictureBox pic = new PictureBox();
+        pic.Image = thumb;
+        pic.SizeMode = PictureBoxSizeMode.Zoom;
+        pic.Dock = DockStyle.Fill;
+        pic.BackColor = Color.FromArgb(24, 24, 32);
+        Label lb = new Label();
+        lb.Text = label;
+        lb.TextAlign = ContentAlignment.MiddleCenter;
+        lb.Dock = DockStyle.Bottom;
+        lb.Height = LarpLauncher.S(26);
+        lb.ForeColor = Color.FromArgb(225, 228, 236);
+        lb.Font = new Font("Microsoft YaHei UI", 9f);
+        lb.BackColor = Color.FromArgb(30, 30, 40);
+        p.Controls.Add(pic);
+        p.Controls.Add(lb);
+        int captured = index;
+        EventHandler click = delegate
+        {
+            selected = captured;
+            if (apply != null) apply(captured);
+            RefreshSelection();
+        };
+        p.Click += click; pic.Click += click; lb.Click += click;
+        cells.Add(p);
+        Controls.Add(p);
+    }
+
+    void RefreshSelection()
+    {
+        for (int i = 0; i < cells.Count; i++)
+        {
+            bool sel = (i - 1) == selected;
+            cells[i].BackColor = sel ? Color.FromArgb(255, 45, 111) : Color.FromArgb(30, 30, 40);
+            cells[i].Invalidate();
+        }
+    }
+
+    Image MakeThumb(Image src)
+    {
+        int tw = LarpLauncher.S(200), th = LarpLauncher.S(112);
+        Bitmap b = new Bitmap(tw, th);
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            double sc = Math.Max((double)tw / src.Width, (double)th / src.Height);
+            int iw = (int)(src.Width * sc), ih = (int)(src.Height * sc);
+            g.DrawImage(src, (tw - iw) / 2, (th - ih) / 2, iw, ih);
+        }
+        return b;
+    }
+
+    Image MakeAutoThumb()
+    {
+        int tw = LarpLauncher.S(200), th = LarpLauncher.S(112);
+        Bitmap b = new Bitmap(tw, th);
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            g.Clear(Color.FromArgb(24, 24, 32));
+            int n = Math.Min(4, bgs.Count);
+            for (int i = 0; i < n; i++)
+            {
+                double sc = Math.Max((double)(tw / 2) / bgs[i].Width, (double)(th / 2) / bgs[i].Height);
+                int iw = (int)(bgs[i].Width * sc), ih = (int)(bgs[i].Height * sc);
+                int ox = (i % 2) * (tw / 2), oy = (i / 2) * (th / 2);
+                g.SetClip(new Rectangle(ox, oy, tw / 2, th / 2));
+                g.DrawImage(bgs[i], ox + (tw / 2 - iw) / 2, oy + (th / 2 - ih) / 2, iw, ih);
+            }
+            g.ResetClip();
+            using (SolidBrush bg2 = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillRectangle(bg2, 0, 0, tw, th);
+            TextRenderer.DrawText(g, L.T("轮播"), new Font("Microsoft YaHei UI", 12f, FontStyle.Bold), new Rectangle(0, 0, tw, th), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+        return b;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Escape) Close(); }
+}
 class GtaForm : Form
 {
     const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18;
@@ -2013,6 +2181,14 @@ class GtaForm : Form
         return L.T("背景") + " " + (bgIndex + 1);
     }
 
+    void SetBg(int idx)
+    {
+        if (idx < 0 || LarpLauncher.Bgs.Count == 0) { bgAuto = true; bgIndex = 0; }
+        else { bgAuto = false; bgIndex = Math.Max(0, Math.Min(idx, LarpLauncher.Bgs.Count - 1)); }
+        if (cfg != null) { cfg.Bg = bgAuto ? "auto" : bgIndex.ToString(); cfg.Save(); }
+        Invalidate();
+    }
+
     void CycleBg()
     {
         if (LarpLauncher.Bgs.Count == 0) return;
@@ -2184,7 +2360,10 @@ class GtaForm : Form
             case ID_GITHUB:
                 try { Process.Start(new ProcessStartInfo("https://github.com/TanTanTanS/larp-launcher/releases/latest") { UseShellExecute = true }); } catch { }
                 break;
-            case ID_BG: CycleBg(); break;
+            case ID_BG:
+                using (BackgroundPickerForm pf = new BackgroundPickerForm(LarpLauncher.Bgs, bgAuto ? -1 : bgIndex, SetBg)) pf.ShowDialog(this);
+                Invalidate();
+                break;
             case ID_SAVES:
                 if (!HasLarp) { Dlg.Info(this, L.T("尚未安装 Larp —— 点「安装 Larp」联网安装")); break; }
                 using (SaveManagerForm sm = new SaveManagerForm(LarpLauncher.Root)) sm.ShowDialog(this);

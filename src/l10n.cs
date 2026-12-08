@@ -181,6 +181,7 @@ static class L
         d["不再提示"] = new string[] { "不再提示", "Do not show again", "Больше не показывать", "Ne plus afficher", "今後表示しない" };
         d["轮播"] = new string[] { "輪播", "Slideshow", "Слайд-шоу", "Diaporama", "スライドショー" };
         d["背景"] = new string[] { "背景", "Background", "Фон", "Fond", "背景" };
+        d["背景选择"] = new string[] { "背景選擇", "Choose background", "Выбор фона", "Choisir un fond", "背景を選択" };
         return d;
     }
 }
