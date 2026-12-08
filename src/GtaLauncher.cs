@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.87.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.87.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.88.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.88.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.87";
+    public const string LauncherVersion = "1.4.88";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -3616,7 +3616,7 @@ class GtaForm : Form
         Btn rc = BtnById(ID_RC_TOGGLE);
         if (rc != null) rc.Rect = drawerMode == 1 ? new Rectangle(drawerRect.X + LarpLauncher.S(32), rowTop - scrollOffset + rowH * 1 + LarpLauncher.S(10), listRight - drawerRect.X - LarpLauncher.S(64), LarpLauncher.S(44)) : new Rectangle(0, 0, 0, 0);
         Btn rb = BtnById(ID_ROLLBACK);
-        if (rb != null) { int rbw = Math.Max(ctrlW, TextRenderer.MeasureText(rb.Text, new Font("Microsoft YaHei UI", 10f)).Width + LarpLauncher.S(30)); rb.Rect = (drawerMode == 1 && rollbackAvailable) ? new Rectangle(listRight - rbw, rowTop - scrollOffset + rowH * 12 + (rowH - ctrlH) / 2, rbw, ctrlH) : new Rectangle(0, 0, 0, 0); }
+        if (rb != null) { int rbw = Math.Max(ctrlW, TextRenderer.MeasureText(rb.Text, new Font("Microsoft YaHei UI", 10f)).Width + LarpLauncher.S(30)); rb.Rect = (drawerMode == 1 && rollbackAvailable) ? new Rectangle(listRight - rbw, rowTop - scrollOffset + rowH * 13 + (rowH - ctrlH) / 2, rbw, ctrlH) : new Rectangle(0, 0, 0, 0); }
         langRect = drawerMode == 1 ? new Rectangle(listRight - LarpLauncher.S(200), rowTop - scrollOffset + rowH * 0 + (rowH - LarpLauncher.S(36)) / 2, LarpLauncher.S(200), LarpLauncher.S(36)) : new Rectangle(0, 0, 0, 0);
         langListRect = new Rectangle(langRect.X, langRect.Bottom + LarpLauncher.S(6), langRect.Width, langItemH * 6);
     }
