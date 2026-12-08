@@ -182,6 +182,12 @@ static class L
         d["轮播"] = new string[] { "輪播", "Slideshow", "Слайд-шоу", "Diaporama", "スライドショー" };
         d["背景"] = new string[] { "背景", "Background", "Фон", "Fond", "背景" };
         d["背景选择"] = new string[] { "背景選擇", "Choose background", "Выбор фона", "Choisir un fond", "背景を選択" };
+        d["来源"] = new string[] { "來源", "Source", "Источник", "Source", "ソース" };
+        d["添加位置"] = new string[] { "新增位置", "Add location", "Добавить путь", "Ajouter un emplacement", "場所を追加" };
+        d["选择存档文件夹"] = new string[] { "選擇存檔資料夾", "Choose the save folder", "Выберите папку сохранений", "Choisir le dossier de sauvegarde", "セーブフォルダーを選択" };
+        d["自定义"] = new string[] { "自訂", "Custom", "Другой", "Personnalisé", "カスタム" };
+        d["存档"] = new string[] { "存檔", "Save", "Сохранение", "Sauvegarde", "セーブ" };
+        d["存档位置"] = new string[] { "存檔位置", "Save locations", "Расположения сохранений", "Emplacements des sauvegardes", "セーブの場所" };
         return d;
     }
 }
