@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.10.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.10.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.11.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.11.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.10";
+    public const string LauncherVersion = "1.4.11";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -437,7 +437,7 @@ class HardwareInfo
 }
 class Updater
 {
-    public static string[] Mirrors = new string[] { "https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/" };
+    public static string[] Mirrors = new string[] { "https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/", "https://ghproxy.homeboyc.cn/", "https://gh.llkk.cc/", "https://github.moeyy.xyz/", "https://ghproxy.1888866.xyz/", "https://hub.gitmirror.com/", "https://gh-proxy.net/", "https://ghproxy.cfd/", "https://gitproxy.click/", "https://gh-proxy.llyke.com/" };
 
     public static void Init()
     {
@@ -754,16 +754,62 @@ class Updater
 
     public static void DownloadWithProgress(string url, string dest, int timeoutMs, Action<long, long> progress)
     {
-        string last = "";
-        try { DownloadProgressFrom(url, dest, timeoutMs, progress); return; } catch (Exception ex) { last = ex.Message; }
-        foreach (string m in Mirrors)
+        // 直连 + 所有代理同时下载，谁先完成用谁（慢速网络下显著加速）
+        string[] srcs = new string[Mirrors.Length + 1];
+        srcs[0] = url;
+        for (int i = 0; i < Mirrors.Length; i++) srcs[i + 1] = Mirrors[i] + url;
+        object gate = new object();
+        ManualResetEvent done = new ManualResetEvent(false);
+        ManualResetEvent cancel = new ManualResetEvent(false);
+        Exception[] errs = new Exception[srcs.Length];
+        string[] parts = new string[srcs.Length];
+        int winner = -1;
+        for (int i = 0; i < srcs.Length; i++)
         {
-            try { DownloadProgressFrom(m + url, dest, timeoutMs, progress); return; } catch (Exception ex) { last = ex.Message; }
+            int idx = i;
+            string src = srcs[idx];
+            parts[idx] = dest + ".part" + idx;
+            try { if (File.Exists(parts[idx])) File.Delete(parts[idx]); } catch { }
+            Thread th = new Thread(delegate ()
+            {
+                try
+                {
+                    DownloadProgressFrom(src, parts[idx], timeoutMs, delegate (long got, long total)
+                    {
+                        if (progress != null) { try { progress(got, total); } catch { } }
+                    }, delegate () { return cancel.WaitOne(0); });
+                    lock (gate) { if (winner < 0) { winner = idx; done.Set(); cancel.Set(); } }
+                }
+                catch (Exception ex) { errs[idx] = ex; }
+            });
+            th.IsBackground = true;
+            th.Start();
         }
-        throw new Exception(L.T("下载失败：") + (last.Length > 0 ? last : L.T("GitHub 直连和所有代理都不通。")));
+        done.WaitOne(timeoutMs + 10000);
+        int w;
+        lock (gate) { w = winner; }
+        if (w < 0)
+        {
+            string last = "";
+            foreach (Exception ex in errs) if (ex != null) last = ex.Message;
+            throw new Exception(L.T("下载失败：") + (last.Length > 0 ? last : L.T("GitHub 直连和所有代理都不通。")));
+        }
+        cancel.Set();
+        try { if (File.Exists(dest)) File.Delete(dest); } catch { }
+        File.Move(parts[w], dest);
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (i == w) continue;
+            try { if (File.Exists(parts[i])) File.Delete(parts[i]); } catch { }
+        }
     }
 
     static void DownloadProgressFrom(string url, string dest, int timeoutMs, Action<long, long> progress)
+    {
+        DownloadProgressFrom(url, dest, timeoutMs, progress, null);
+    }
+
+    static void DownloadProgressFrom(string url, string dest, int timeoutMs, Action<long, long> progress, Func<bool> cancelled)
     {
         HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
         req.UserAgent = "larp-launcher";
@@ -778,6 +824,7 @@ class Updater
             long got = 0;
             int r;
             while ((r = s.Read(buf, 0, buf.Length)) > 0)
+                if (cancelled != null && cancelled()) throw new IOException(L.T("已取消"));
             {
                 fs.Write(buf, 0, r);
                 got += r;
