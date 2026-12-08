@@ -203,6 +203,7 @@ static class L
         d["DLSS 已是最新"] = new string[] { "DLSS 已是最新", "DLSS is up to date", "DLSS актуален", "DLSS est à jour", "DLSS は最新です" };
         d["DLSS 有更新"] = new string[] { "DLSS 有更新", "DLSS update available", "Доступно обновление DLSS", "Mise à jour DLSS disponible", "DLSS の更新があります" };
         d["DLSS 已安装"] = new string[] { "DLSS 已安裝", "DLSS installed", "DLSS установлен", "DLSS installé", "DLSS インストール済み" };
+        d["游戏"] = new string[] { "遊戲", "Game", "Игра", "Jeu", "ゲーム" };
         return d;
     }
 }

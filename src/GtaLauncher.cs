@@ -1969,7 +1969,7 @@ class SaveManagerForm : Form
 }
 class GtaForm : Form
 {
-    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18;
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18, ID_HOME = 19, ID_ABOUT = 20;
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
@@ -2117,10 +2117,17 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(106), LarpLauncher.S(336), LarpLauncher.S(70)), Text = "开始游戏", Id = ID_PLAY });
         buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(404), H - LarpLauncher.S(89), LarpLauncher.S(36), LarpLauncher.S(36)), Text = "↻", Id = ID_RECHECK });
         // 右上角：设置 / 最小化 / 关闭
-        int by = LarpLauncher.S(20), bh = LarpLauncher.S(38);
-        buttons.Add(new Btn { Rect = new Rectangle(W - LarpLauncher.S(188), by, LarpLauncher.S(88), bh), Text = "设置", Id = ID_DRAWER });
-        buttons.Add(new Btn { Rect = new Rectangle(W - LarpLauncher.S(94), by, LarpLauncher.S(36), bh), Text = "—", Id = ID_MIN });
-        buttons.Add(new Btn { Rect = new Rectangle(W - LarpLauncher.S(52), by, LarpLauncher.S(40), bh), Text = "✕", Id = ID_CLOSE });
+        // 第一行：窗口按钮（右上角，间距拉开）
+        int wy = LarpLauncher.S(8), wh = LarpLauncher.S(24), topGap = LarpLauncher.S(14), topRight = LarpLauncher.S(14);
+        int winW = LarpLauncher.S(26);
+        int closeX = W - topRight - winW;
+        int minX = closeX - topGap - winW;
+        buttons.Add(new Btn { Rect = new Rectangle(closeX, wy, winW, wh), Text = "✕", Id = ID_CLOSE });
+        buttons.Add(new Btn { Rect = new Rectangle(minX, wy, winW, wh), Text = "—", Id = ID_MIN });
+        // 第二行右侧：只保留「设置」标签
+        int tabY = LarpLauncher.S(36), tabH = LarpLauncher.S(32), tabW = LarpLauncher.S(58);
+        int setX = W - LarpLauncher.S(30) - tabW;
+        buttons.Add(new Btn { Rect = new Rectangle(setX, tabY, tabW, tabH), Text = "设置", Id = ID_DRAWER });
 
         // 抽屉内容
         int dx = drawerRect.X + LarpLauncher.S(32);
@@ -2496,7 +2503,7 @@ class GtaForm : Form
         // 标志 + 标题
         if (LarpLauncher.Logo != null)
         {
-            int bx = LarpLauncher.S(40), byy = LarpLauncher.S(36), bs = LarpLauncher.S(84);
+            int bx = LarpLauncher.S(40), byy = LarpLauncher.S(82), bs = LarpLauncher.S(84);
             using (GraphicsPath clip = Round(new Rectangle(bx, byy, bs, bs), LarpLauncher.S(16)))
             {
                 g.SetClip(clip);
@@ -2504,7 +2511,7 @@ class GtaForm : Form
                 g.ResetClip();
             }
         }
-        TextRenderer.DrawText(g, "Grand Theft Auto VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Rectangle(LarpLauncher.S(142), LarpLauncher.S(36), LarpLauncher.S(860), LarpLauncher.S(84)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, "Grand Theft Auto VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Rectangle(LarpLauncher.S(142), LarpLauncher.S(82), LarpLauncher.S(860), LarpLauncher.S(84)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
 
 
         // 未配置提示
@@ -2552,7 +2559,7 @@ class GtaForm : Form
 
         foreach (Btn b in buttons)
         {
-            if (b.Id == ID_MIN || b.Id == ID_CLOSE || b.Id == ID_DRAWER) continue;
+            if (b.Id == ID_MIN || b.Id == ID_CLOSE || b.Id == ID_HOME || b.Id == ID_DRAWER || b.Id == ID_ABOUT) continue;
             PaintButton(g, b);
         }
     }
@@ -2690,7 +2697,8 @@ class GtaForm : Form
         Rectangle r = b.Rect;
         bool primary = b.Id == ID_PLAY;
         bool danger = b.Id == ID_CLOSE;
-        bool topRight = b.Id == ID_MIN || b.Id == ID_CLOSE || b.Id == ID_DRAWER;
+        bool tab = b.Id == ID_HOME || b.Id == ID_DRAWER;
+        bool topRight = b.Id == ID_MIN || b.Id == ID_CLOSE;
         int rad = LarpLauncher.S(primary ? 20 : (topRight ? 10 : 12));
         bool needConfig = primary && !HasGame;
         bool needInstall = primary && HasGame && !HasLarp;
@@ -2701,6 +2709,31 @@ class GtaForm : Form
         if (b.Id == ID_BG) label = L.T("背景") + "：" + BgName();
         if (busyPrimary) label = L.T(primaryBusyText);
 
+        if (b.Id == ID_ABOUT)
+        {
+            Rectangle orb = new Rectangle(r.X, r.Y + (r.Height - LarpLauncher.S(30)) / 2, LarpLauncher.S(30), LarpLauncher.S(30));
+            if (LarpLauncher.Logo != null)
+            {
+                using (GraphicsPath cp = new GraphicsPath())
+                {
+                    cp.AddEllipse(orb);
+                    g.SetClip(cp);
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(LarpLauncher.Logo, orb);
+                    g.ResetClip();
+                }
+            }
+            using (Pen op = new Pen(Color.FromArgb(b.Hover ? 220 : 120, 255, 255, 255), 1.2f)) g.DrawEllipse(op, orb);
+            return;
+        }
+        if (tab)
+        {
+            bool active = (b.Id == ID_HOME && !drawerOpen) || (b.Id == ID_DRAWER && drawerOpen);
+            if (b.Hover) using (SolidBrush hb = new SolidBrush(Color.FromArgb(38, 255, 255, 255))) g.FillRectangle(hb, r);
+            Color tc2 = active ? Color.White : Color.FromArgb(165, 230, 232, 242);
+            TextRenderer.DrawText(g, label, new Font("Microsoft YaHei UI", 12f, FontStyle.Bold), r, tc2, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            return;
+        }
         if (primary)
         {
             if (needConfig) label = L.T("配置游戏");
@@ -2737,7 +2770,7 @@ class GtaForm : Form
         }
 
         Font f = primary ? new Font("Microsoft YaHei UI", 18f, FontStyle.Bold)
-                         : (topRight ? new Font("Segoe UI", 10f) : new Font("Microsoft YaHei UI", 10.5f));
+                         : (topRight ? new Font("Microsoft YaHei UI", 9.5f) : new Font("Microsoft YaHei UI", 10.5f));
         Color tc = primary || topRight ? Color.White : Color.FromArgb(240, 238, 240, 246);
         if (topRight)
             TextRenderer.DrawText(g, label, f, new Rectangle(r.X + 1, r.Y + 2, r.Width, r.Height), Color.FromArgb(160, 0, 0, 0), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -2751,7 +2784,7 @@ class GtaForm : Form
         {
             if (b.Drawer && !drawerOpen) continue;
             if (!drawerOpen && (b.Id == ID_SHEET)) continue;
-            if (drawerOpen && (b.Id == ID_MIN || b.Id == ID_CLOSE || b.Id == ID_DRAWER)) continue;
+            if (drawerOpen && (b.Id == ID_MIN || b.Id == ID_CLOSE || b.Id == ID_HOME || b.Id == ID_DRAWER || b.Id == ID_ABOUT)) continue;
                 if (b.Id == ID_RECHECK && !HasLarp) continue;
             if (b.Rect.Contains(p)) return b;
         }
@@ -2840,9 +2873,13 @@ class GtaForm : Form
             case ID_HELP: DoHelp(); break;
             case ID_UPDATE: new UpdateDialog(LarpLauncher.Root).ShowDialog(this); break;
             case ID_RECHECK: Recheck(); break;
+            case ID_HOME: drawerOpen = false; logBox.Visible = false; langOpen = false; Invalidate(); break;
             case ID_SHEET: drawerOpen = false; logBox.Visible = false; Invalidate(); break;
             case ID_DRAWER: drawerOpen = !drawerOpen; if (!drawerOpen) { logBox.Visible = false; langOpen = false; } Invalidate(); break;
             case ID_GAMELINK: OpenGameLink(); break;
+            case ID_ABOUT:
+                try { Process.Start(new ProcessStartInfo("https://github.com/TanTanTanS/larp-launcher/releases/latest") { UseShellExecute = true }); } catch { }
+                break;
             case ID_GITHUB:
                 try { Process.Start(new ProcessStartInfo("https://github.com/TanTanTanS/larp-launcher/releases/latest") { UseShellExecute = true }); } catch { }
                 break;
