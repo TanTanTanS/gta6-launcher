@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.11.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.11.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.13.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.13.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.11";
+    public const string LauncherVersion = "1.4.13";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -454,9 +454,65 @@ class Updater
         return !string.IsNullOrEmpty(p) && File.Exists(Path.Combine(p, "game_scarlett_master.exe"));
     }
 
+    public static bool LarpVerNewer(string a, string b)
+    {
+        Match ma = Regex.Match(a, @"(\d+(?:\.\d+){1,3})(?:-rc\.(\d+))?");
+        Match mb = Regex.Match(b, @"(\d+(?:\.\d+){1,3})(?:-rc\.(\d+))?");
+        if (!ma.Success) return false;
+        if (!mb.Success) return true;
+        string[] xa = ma.Groups[1].Value.Split('.');
+        string[] xb = mb.Groups[1].Value.Split('.');
+        int n = Math.Max(xa.Length, xb.Length);
+        for (int i = 0; i < n; i++)
+        {
+            int x = 0, y = 0;
+            if (i < xa.Length) int.TryParse(xa[i], out x);
+            if (i < xb.Length) int.TryParse(xb[i], out y);
+            if (x != y) return x > y;
+        }
+        int ra = ma.Groups[2].Success ? int.Parse(ma.Groups[2].Value) : -1;
+        int rb = mb.Groups[2].Success ? int.Parse(mb.Groups[2].Value) : -1;
+        if (ra < 0 && rb >= 0) return true;
+        if (ra >= 0 && rb < 0) return false;
+        return ra > rb;
+    }
+
+    static string FindLatestLarpAsset(string kind)
+    {
+        string used;
+        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=40&x=" + DateTime.UtcNow.Ticks, 20000, out used);
+        if (json == null) return null;
+        string bestTag = "", bestName = "", bestUrl = "";
+        foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+        {
+            string url = m.Groups[1].Value;
+            string fn = url.Substring(url.LastIndexOf('/') + 1);
+            if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+            if (fn.IndexOf("-windows-", StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            Match vm = Regex.Match(fn, @"larp-(v\d+(?:\.\d+){1,3}(?:-rc\.\d+)?)-windows-(?:UPDATE|FULL)\.zip", RegexOptions.IgnoreCase);
+            if (!vm.Success) continue;
+            string tag = vm.Groups[1].Value;
+            if (bestTag.Length == 0 || LarpVerNewer(tag, bestTag))
+            {
+                bestTag = tag;
+                bestName = fn;
+                bestUrl = url;
+            }
+        }
+        if (bestUrl.Length == 0) return null;
+        return bestTag + "|" + bestName + "|" + bestUrl;
+    }
     public static string CheckLatestFull()
     {
         if (AmdMode) return CheckLatestAmdFull();
+        try
+        {
+            string found = FindLatestLarpAsset("FULL");
+            if (found != null) return found;
+        }
+        catch { }
         string used;
         string json = TryGet("https://api.github.com/repos/larpcity/larp/releases/latest", 12000, out used);
         if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。"));
@@ -646,17 +702,20 @@ class Updater
     public static string CheckLatest(string root)
     {
         if (AmdMode) return CheckLatestAmd(root);
+        try
+        {
+            string found = FindLatestLarpAsset("UPDATE");
+            if (found != null) return found + "|" + LocalVersion(root);
+        }
+        catch { }
         string used;
         string json = TryGet("https://api.github.com/repos/larpcity/larp/releases/latest", 12000, out used);
         if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。请用「选择本机 UPDATE 包」离线更新。"));
         Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
         if (!tag.Success) throw new Exception(L.T("GitHub 返回内容无法解析（可能被代理改写）。"));
         string assetName = "", assetUrl = "";
-        Match m = Regex.Match(json, "\"name\"\\s*:\\s*\"([^\"]+)\"[\\s\\S]*?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"");
         Match mUpdate = Regex.Match(json, "\"name\"\\s*:\\s*\"([^\"]*?UPDATE[^\"]*?\\.zip)\"[\\s\\S]*?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
         if (mUpdate.Success) { assetName = mUpdate.Groups[1].Value; assetUrl = mUpdate.Groups[2].Value; }
-        else if (m.Success && m.Groups[1].Value.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-        { assetName = m.Groups[1].Value; assetUrl = m.Groups[2].Value; }
         ReleaseInfo info = new ReleaseInfo();
         info.Tag = tag.Groups[1].Value;
         info.AssetName = assetName;
@@ -2278,19 +2337,9 @@ class GtaForm : Form
         Invalidate();
     }
 
-    static bool VersionGreater(string remote, string local)
+        static bool VersionGreater(string remote, string local)
     {
-        string[] a = remote.TrimStart('v', 'V').Split('.');
-        string[] b = local.TrimStart('v', 'V').Split('.');
-        int n = Math.Max(a.Length, b.Length);
-        for (int i = 0; i < n; i++)
-        {
-            int x = 0, y = 0;
-            if (i < a.Length) int.TryParse(a[i], out x);
-            if (i < b.Length) int.TryParse(b[i], out y);
-            if (x != y) return x > y;
-        }
-        return false;
+        return Updater.LarpVerNewer(remote, local);
     }
 
     void CheckUpdatesThread()
