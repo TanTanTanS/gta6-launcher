@@ -54,7 +54,7 @@ static class L
         d["已设置游戏，但没有 Larp —— 点左下角「安装 Larp」联网安装，或在设置里选择已有目录"] = new string[] { "已設定遊戲，但沒有 Larp —— 點左下角「安裝 Larp」連線安裝，或在設定裡選擇現有目錄", "Game set, but Larp not found — click \"Install Larp\" or pick an existing folder in Settings", "Игра задана, но Larp не найден — нажмите «Установить Larp» или укажите папку в настройках", "Jeu défini, mais Larp absent — cliquez sur « Installer Larp » ou choisissez un dossier dans Réglages", "ゲームは設定済みですが Larp がありません — 「Larp をインストール」を押すか設定でフォルダを選択" };
         d["尚未安装 Larp —— 点「安装 Larp」联网安装"] = new string[] { "尚未安裝 Larp —— 點「安裝 Larp」連線安裝", "Larp is not installed — click \"Install Larp\"", "Larp не установлен — нажмите «Установить Larp»", "Larp n est pas installé — cliquez sur « Installer Larp »", "Larp が未インストール — 「Larp をインストール」を押してください" };
         d["尚未设置游戏路径 —— 点「配置游戏」"] = new string[] { "尚未設定遊戲路徑 —— 點「設定遊戲」", "No game path — click \"Set up game\"", "Путь к игре не задан — нажмите «Настроить игру»", "Chemin du jeu non défini — cliquez sur « Configurer le jeu »", "ゲームパスが未設定 — 「ゲームを設定」を押してください" };
-        d["F10 游戏内菜单 · F9 帧率面板 · 地图鼠标已关"] = new string[] { "F10 遊戲內選單 · F9 幀率面板 · 地圖滑鼠已關", "F10 in-game menu · F9 FPS panel · map mouse off", "F10 — меню в игре · F9 — панель FPS · мышь на карте отключена", "F10 menu en jeu · F9 panneau FPS · souris carte désactivée", "F10 ゲーム内メニュー · F9 フレームレート · マップのマウス無効" };
+        d["F10 游戏内菜单 · F9 帧率面板"] = new string[] { "F10 遊戲內選單 · F9 幀率面板", "F10 in-game menu · F9 FPS panel", "F10 — меню в игре · F9 — панель FPS", "F10 menu en jeu · F9 panneau FPS", "F10 ゲーム内メニュー · F9 フレームレートパネル" };
         d["Larp 社区增强版"] = new string[] { "Larp 社群增強版", "Larp Community Enhanced", "Larp Community Enhanced", "Larp Community Enhanced", "Larp Community Enhanced" };
         d[" · 画面已调优 · 手柄优先"] = new string[] { " · 畫面已調校 · 手把優先", " · graphics tuned · gamepad-first", " · графика настроена · приоритет геймпада", " · graphismes optimisés · manette prioritaire", " · 画質調整済み · ゲームパッド優先" };
         d["LARP 目录"] = new string[] { "LARP 目錄", "LARP folder", "Папка LARP", "Dossier LARP", "LARP フォルダ" };
@@ -283,6 +283,12 @@ static class L
         d["全屏"] = new string[] { "全螢幕", "Fullscreen", "Полный экран", "Plein écran", "全画面" };
         d["已取消"] = new string[] { "已取消", "Canceled", "Отменено", "Annulé", "キャンセル" };
         d["正在下载启动器…"] = new string[] { "正在下載啟動器…", "Downloading launcher…", "Загрузка лаунчера…", "Téléchargement du launcher…", "ランチャーをダウンロード中…" };
+        d["停止游戏"] = new string[] { "停止遊戲", "Stop game", "Остановить игру", "Arrêter le jeu", "ゲーム停止" };
+        d["游戏已关闭"] = new string[] { "遊戲已關閉", "Game closed", "Игра закрыта", "Jeu fermé", "ゲームを終了しました" };
+        d["停止更新"] = new string[] { "停止更新", "Stop update", "Остановить обновление", "Arrêter la mise à jour", "更新を停止" };
+        d["是否放弃本次更新？"] = new string[] { "是否放棄本次更新？", "Abandon this update?", "Отменить это обновление?", "Abandonner cette mise à jour ?", "この更新を中止しますか？" };
+        d["已取消更新"] = new string[] { "已取消更新", "Update canceled", "Обновление отменено", "Mise à jour annulée", "更新をキャンセルしました" };
+        d["确定要停止游戏吗？"] = new string[] { "確定要停止遊戲嗎？", "Stop the game?", "Остановить игру?", "Arrêter le jeu ?", "ゲームを停止しますか？" };
         return d;
     }
 }
