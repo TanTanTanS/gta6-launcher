@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.16.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.16.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.17.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.17.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.16";
+    public const string LauncherVersion = "1.4.17";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -2288,7 +2288,7 @@ class GtaForm : Form
         try { using (GraphicsPath wpath = Round(new Rectangle(0, 0, W, H), LarpLauncher.S(14))) Region = new Region(wpath); } catch { }
 
         drawerRect = new Rectangle(W - LarpLauncher.S(520), 0, LarpLauncher.S(520), H);
-        logRect = new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(706), LarpLauncher.S(456), H - LarpLauncher.S(706) - LarpLauncher.S(32));
+        logRect = new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(788), LarpLauncher.S(456), H - LarpLauncher.S(788) - LarpLauncher.S(16));
 
         // 主界面：左下角开始游戏
         buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(106), LarpLauncher.S(336), LarpLauncher.S(70)), Text = "开始游戏", Id = ID_PLAY });
@@ -2308,21 +2308,37 @@ class GtaForm : Form
         // 抽屉内容
         int dx = drawerRect.X + LarpLauncher.S(32);
         int cw = drawerRect.Right - LarpLauncher.S(32) - LarpLauncher.S(92);
-        buttons.Add(new Btn { Rect = new Rectangle(cw, LarpLauncher.S(196), LarpLauncher.S(92), LarpLauncher.S(34)), Text = "选择", Id = ID_LARP, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(cw, LarpLauncher.S(280), LarpLauncher.S(92), LarpLauncher.S(34)), Text = "选择", Id = ID_GAME, Drawer = true });
         int listRight = drawerRect.Right - LarpLauncher.S(32);
-        int rowW = LarpLauncher.S(102), rowGap = LarpLauncher.S(6), rowH = LarpLauncher.S(32);
-        int c1 = listRight - rowW, c0 = c1 - rowGap - rowW;
-        buttons.Add(new Btn { Rect = new Rectangle(c0, LarpLauncher.S(360), rowW, rowH), Text = "导出配置", Id = ID_EXPORT, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(c1, LarpLauncher.S(360), rowW, rowH), Text = "导入配置", Id = ID_IMPORT, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(c0, LarpLauncher.S(422), rowW, rowH), Text = "使用说明", Id = ID_HELP, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(c1, LarpLauncher.S(422), rowW, rowH), Text = "离线更新包", Id = ID_UPDATE, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(c0, LarpLauncher.S(484), rowW, rowH), Text = "获取游戏本体", Id = ID_GAMELINK, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(c1, LarpLauncher.S(484), rowW, rowH), Text = "存档管理", Id = ID_SAVES, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(c0, LarpLauncher.S(546), rowW, rowH), Text = "GitHub 发布页", Id = ID_GITHUB, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(c1, LarpLauncher.S(546), rowW, rowH), Text = "背景", Id = ID_BG, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(600), listRight - dx, LarpLauncher.S(40)), Text = "包含 RC 版本", Id = ID_RC_TOGGLE, Drawer = true });
-                int dIcon = LarpLauncher.S(36), dGap = LarpLauncher.S(14), dRight = LarpLauncher.S(30);
+        int rowTop = LarpLauncher.S(142), rowH = LarpLauncher.S(50);
+        int ctrlW = LarpLauncher.S(96), ctrlH = LarpLauncher.S(30);
+        int ctrlX = listRight - ctrlW;
+        for (int ri = 0; ri < 12; ri++)
+        {
+            if (ri == 10)
+            {
+                buttons.Add(new Btn { Rect = new Rectangle(dx, rowTop + rowH * ri, listRight - dx, LarpLauncher.S(40)), Text = "包含 RC 版本", Id = ID_RC_TOGGLE, Drawer = true });
+                continue;
+            }
+            if (ri == 11) continue; // 语言行用自定义下拉
+            int bid = ID_LARP;
+            if (ri == 1) bid = ID_GAME;
+            else if (ri == 2) bid = ID_EXPORT;
+            else if (ri == 3) bid = ID_IMPORT;
+            else if (ri == 4) bid = ID_HELP;
+            else if (ri == 5) bid = ID_UPDATE;
+            else if (ri == 6) bid = ID_GAMELINK;
+            else if (ri == 7) bid = ID_SAVES;
+            else if (ri == 8) bid = ID_GITHUB;
+            else if (ri == 9) bid = ID_BG;
+            string bt = "打开";
+            if (ri <= 1 || ri == 5) bt = "选择";
+            else if (ri == 2) bt = "导出";
+            else if (ri == 3) bt = "导入";
+            else if (ri == 4) bt = "查看";
+            else if (ri == 9) bt = "切换";
+            buttons.Add(new Btn { Rect = new Rectangle(ctrlX, rowTop + rowH * ri + (rowH - ctrlH) / 2, ctrlW, ctrlH), Text = bt, Id = bid, Drawer = true });
+        }
+        int dIcon = LarpLauncher.S(36), dGap = LarpLauncher.S(14), dRight = LarpLauncher.S(30);
         int dCloseX = drawerRect.Right - dRight - dIcon;
         int dUpdX = dCloseX - dGap - dIcon;
         buttons.Add(new Btn { Rect = new Rectangle(dUpdX, LarpLauncher.S(26), dIcon, dIcon), Text = "↻", Id = ID_LAUNCHER_UPDATE, Drawer = true });
@@ -2339,9 +2355,9 @@ class GtaForm : Form
         logBox.SetBounds(logRect.X, logRect.Y, logRect.Width, logRect.Height);
         Controls.Add(logBox);
 
-        langRect = new Rectangle(drawerRect.X + LarpLauncher.S(112), LarpLauncher.S(656), LarpLauncher.S(376), LarpLauncher.S(36));
+        langRect = new Rectangle(listRight - LarpLauncher.S(200), LarpLauncher.S(142) + LarpLauncher.S(50) * 11 + LarpLauncher.S(9), LarpLauncher.S(200), LarpLauncher.S(32));
         langItemH = LarpLauncher.S(36);
-        langListRect = new Rectangle(langRect.X, langRect.Bottom + LarpLauncher.S(6), langRect.Width, langItemH * 6);
+        langListRect = new Rectangle(langRect.X, langRect.Y - langItemH * 6 - LarpLauncher.S(6), langRect.Width, langItemH * 6);
         RefreshUi();
     }
 
@@ -2816,26 +2832,24 @@ class GtaForm : Form
         TextRenderer.DrawText(g, L.T("设置"), new Font("Microsoft YaHei UI", 20f, FontStyle.Bold), new Point(dx, LarpLauncher.S(34)), Color.White);
         TextRenderer.DrawText(g, L.T("Grand Theft Auto VI · Larp 启动器"), new Font("Microsoft YaHei UI", 9.5f), new Point(dx, LarpLauncher.S(78)), Color.FromArgb(190, 185, 190, 205));
 
-        TextRenderer.DrawText(g, L.T("LARP 目录"), new Font("Microsoft YaHei UI", 9.5f), new Point(dx, LarpLauncher.S(160)), Color.FromArgb(215, 175, 180, 195));
-        TextRenderer.DrawText(g, LarpLauncher.Root, new Font("Microsoft YaHei UI", 10.5f), new Rectangle(dx, LarpLauncher.S(184), LarpLauncher.S(340), LarpLauncher.S(28)), Color.White,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-
-        TextRenderer.DrawText(g, L.T("游戏目录"), new Font("Microsoft YaHei UI", 9.5f), new Point(dx, LarpLauncher.S(244)), Color.FromArgb(215, 175, 180, 195));
-        TextRenderer.DrawText(g, LarpLauncher.GameDir == null ? L.T("（未指定，点右侧选择）") : LarpLauncher.GameDir, new Font("Microsoft YaHei UI", 10.5f), new Rectangle(dx, LarpLauncher.S(268), LarpLauncher.S(340), LarpLauncher.S(28)), Color.White,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-
         int listRight = drawerRect.Right - LarpLauncher.S(32);
-        int[] rowYs = new int[] { LarpLauncher.S(348), LarpLauncher.S(410), LarpLauncher.S(472), LarpLauncher.S(534), LarpLauncher.S(592) };
-        string[] rowTitles = new string[] { L.T("配置文件"), L.T("帮助与更新"), L.T("游戏与存档"), L.T("链接与外观"), L.T("包含 RC 版本") };
-        string[] rowSubs = new string[] { L.T("导出或导入启动器配置"), L.T("使用说明、离线更新包"), L.T("获取游戏本体、存档管理"), L.T("GitHub 发布页、背景图"), L.T("检测 Pre-release / RC 版本") };
-        for (int ri = 0; ri < rowYs.Length; ri++)
+        int rowTop = LarpLauncher.S(142), rowH = LarpLauncher.S(50);
+        string[] titles = new string[] {
+            L.T("LARP 目录"), L.T("游戏目录"), L.T("导出配置"), L.T("导入配置"),
+            L.T("使用说明"), L.T("离线更新包"), L.T("获取游戏本体"), L.T("存档管理"),
+            L.T("GitHub 发布页"), L.T("背景"), L.T("包含 RC 版本"), L.T("语言") };
+        string[] subs = new string[] {
+            LarpLauncher.Root, LarpLauncher.GameDir == null ? L.T("（未指定，点右侧选择）") : LarpLauncher.GameDir,
+            L.T("导出启动器配置为 zip"), L.T("从 zip 导入启动器配置"),
+            L.T("帮助与快捷键"), L.T("手动选择 UPDATE 包"), L.T("夸克网盘＋提取码 37LA"), L.T("扫描、加载、导出、导入存档"),
+            L.T("打开最新发行版页面"), L.T("选择背景壁纸"), L.T("检测 Pre-release / RC 版本"), L.T("界面显示语言") };
+        for (int ri = 0; ri < titles.Length; ri++)
         {
-            int ry = rowYs[ri];
-            using (Pen dp = new Pen(Color.FromArgb(36, 255, 255, 255), 1f)) g.DrawLine(dp, dx, ry - LarpLauncher.S(12), listRight, ry - LarpLauncher.S(12));
-            TextRenderer.DrawText(g, rowTitles[ri], new Font("Microsoft YaHei UI", 11f), new Point(dx, ry), Color.White);
-            TextRenderer.DrawText(g, rowSubs[ri], new Font("Microsoft YaHei UI", 8.5f), new Rectangle(dx, ry + LarpLauncher.S(22), LarpLauncher.S(260), LarpLauncher.S(20)), Color.FromArgb(175, 185, 190, 205), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            int ry = rowTop + rowH * ri;
+            if (ri > 0) { using (Pen dp = new Pen(Color.FromArgb(34, 255, 255, 255), 1f)) g.DrawLine(dp, dx, ry - LarpLauncher.S(1), listRight, ry - LarpLauncher.S(1)); }
+            TextRenderer.DrawText(g, titles[ri], new Font("Microsoft YaHei UI", 11f), new Point(dx, ry + LarpLauncher.S(4)), Color.White);
+            TextRenderer.DrawText(g, subs[ri], new Font("Microsoft YaHei UI", 8.5f), new Rectangle(dx, ry + LarpLauncher.S(28), LarpLauncher.S(300), LarpLauncher.S(18)), Color.FromArgb(170, 185, 190, 205), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
-        TextRenderer.DrawText(g, L.T("语言"), new Font("Microsoft YaHei UI", 9.5f), new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(656), LarpLauncher.S(70), LarpLauncher.S(36)), Color.FromArgb(225, 195, 200, 214), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         PaintLang(g);
         if (logVisible)
         {

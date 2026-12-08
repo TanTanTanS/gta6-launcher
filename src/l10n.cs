@@ -223,6 +223,19 @@ static class L
         d["链接与外观"] = new string[] { "連結與外觀", "Links & appearance", "Ссылки и оформление", "Liens et apparence", "リンクと外観" };
         d["GitHub 发布页、背景图"] = new string[] { "GitHub 發佈頁、背景圖", "GitHub releases, wallpaper", "GitHub и обои", "GitHub, fond d'écran", "GitHub、壁紙" };
         d["检测 Pre-release / RC 版本"] = new string[] { "偵測 Pre-release / RC 版本", "Include pre-release / RC builds", "Включая pre-release / RC", "Inclure les versions pre-release / RC", "Pre-release / RC を含める" };
+        d["打开"] = new string[] { "打開", "Open", "Open", "Ouvrir", "開く" };
+        d["查看"] = new string[] { "查看", "View", "View", "Voir", "表示" };
+        d["切换"] = new string[] { "切換", "Change", "Change", "Changer", "変更" };
+        d["导出启动器配置为 zip"] = new string[] { "匯出啟動器設定為 zip", "Export launcher config as zip", "Export launcher config as zip", "Exporter la configuration", "設定を zip 出力" };
+        d["从 zip 导入启动器配置"] = new string[] { "從 zip 匯入啟動器設定", "Import launcher config from zip", "Import launcher config from zip", "Importer la configuration", "zip から設定を読み込む" };
+        d["帮助与快捷键"] = new string[] { "說明與快捷鍵", "Help and shortcuts", "Help and shortcuts", "Aide et raccourcis", "ヘルプとショートカット" };
+        d["手动选择 UPDATE 包"] = new string[] { "手動選擇 UPDATE 包", "Pick an UPDATE package manually", "Pick an UPDATE package manually", "Choisir un paquet UPDATE", "UPDATE を手動選択" };
+        d["夸克网盘＋提取码 37LA"] = new string[] { "夸克網盤＋提取碼 37LA", "Quark drive + code 37LA", "Quark drive + code 37LA", "Quark + code 37LA", "Quark＋コード 37LA" };
+        d["扫描、加载、导出、导入存档"] = new string[] { "掃描、載入、匯出、匯入存檔", "Scan, load, export, import saves", "Scan, load, export, import saves", "Sauvegardes : scanner/importer", "セーブのスキャン/入出力" };
+        d["打开最新发行版页面"] = new string[] { "開啟最新發行版頁面", "Open the releases page", "Open the releases page", "Ouvrir la page des versions", "最新リリースを開く" };
+        d["选择背景壁纸"] = new string[] { "選擇背景壁紙", "Choose a wallpaper", "Choose a wallpaper", "Choisir un fond d'écran", "壁紙を選択" };
+        d["界面显示语言"] = new string[] { "介面顯示語言", "Interface language", "Interface language", "Langue de l'interface", "表示言語" };
+        d["启动器与 Larp 配置目录"] = new string[] { "啟動器與 Larp 設定目錄", "Launcher and Larp config folder", "Launcher and Larp config folder", "Dossier de configuration", "ランチャーと Larp の設定" };
         return d;
     }
 }
