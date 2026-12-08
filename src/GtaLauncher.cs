@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.7.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.7.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.8.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.8.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.7";
+    public const string LauncherVersion = "1.4.8";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -2017,6 +2017,7 @@ class GtaForm : Form
     bool dlssNeedInstall;
     bool dlssUpdateAvailable;
     bool launcherUpdateAvailable;
+    bool autoLauncherAfterCheck;
     string launcherLatestTag = "";
     string launcherLatestUrl = "";
     bool bgAuto = true;
@@ -2307,7 +2308,7 @@ class GtaForm : Form
             return;
         }
         if (dSt.Length > 0) st += " · " + dSt;
-        if (launcherUpd) st += " · " + L.T("启动器有更新") + " " + lTag;
+        if (lTag.Length > 0) st += " · " + (launcherUpd ? (L.T("启动器有更新") + " " + lTag) : L.T("启动器已是最新"));
         try
         {
             BeginInvoke((MethodInvoker)delegate
@@ -2323,6 +2324,11 @@ class GtaForm : Form
                 launcherUpdateAvailable = launcherUpd;
                 launcherLatestTag = lTag;
                 launcherLatestUrl = lUrl;
+                if (autoLauncherAfterCheck)
+                {
+                    autoLauncherAfterCheck = false;
+                    if (launcherUpd) StartLauncherUpdate();
+                }
                 if (adoptDlss.Length > 0 && cfg != null && string.IsNullOrEmpty(cfg.DlssVersion))
                 {
                     cfg.DlssVersion = adoptDlss;
@@ -3014,7 +3020,7 @@ class GtaForm : Form
             case ID_HOME: drawerOpen = false; logBox.Visible = false; langOpen = false; Invalidate(); break;
             case ID_LAUNCHER_UPDATE:
                 if (launcherUpdateAvailable) StartLauncherUpdate();
-                else Recheck();
+                else { if (!LarpLauncher.Busy) { autoLauncherAfterCheck = true; Recheck(); } }
                 break;
             case ID_SHEET: drawerOpen = false; logBox.Visible = false; Invalidate(); break;
             case ID_DRAWER: drawerOpen = !drawerOpen; if (!drawerOpen) { logBox.Visible = false; langOpen = false; } Invalidate(); break;
