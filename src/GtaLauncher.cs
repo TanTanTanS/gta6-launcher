@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.4.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.4.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.5.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.5.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.4";
+    public const string LauncherVersion = "1.4.5";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -2170,7 +2170,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "存档管理", Id = ID_SAVES, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(530), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "GitHub 发布页", Id = ID_GITHUB, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(530), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "背景", Id = ID_BG, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120) - LarpLauncher.S(58), LarpLauncher.S(26), LarpLauncher.S(46), LarpLauncher.S(36)), Text = "↻", Id = ID_LAUNCHER_UPDATE, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120) - LarpLauncher.S(50), LarpLauncher.S(26), LarpLauncher.S(36), LarpLauncher.S(36)), Text = "↻", Id = ID_LAUNCHER_UPDATE, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120), LarpLauncher.S(26), LarpLauncher.S(88), LarpLauncher.S(36)), Text = "收起", Id = ID_SHEET, Drawer = true });
 
         logBox.Multiline = true;
@@ -2883,7 +2883,7 @@ class GtaForm : Form
             else fill = b.Hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111);
         }
         else if (topRight) fill = b.Hover ? (danger ? Color.FromArgb(160, 220, 40, 70) : Color.FromArgb(95, 255, 255, 255)) : Color.Transparent;
-        else if (b.Id == ID_RECHECK) fill = Color.Transparent;
+        else if (b.Id == ID_RECHECK || b.Id == ID_LAUNCHER_UPDATE) fill = Color.Transparent;
         else fill = b.Hover ? Color.FromArgb(250, 255, 45, 111) : Color.FromArgb(230, 54, 54, 72);
         if (fill.A > 0) FillRound(g, r, rad, fill);
         if (!primary && !topRight && fill.A > 0) StrokeRound(g, r, rad, Color.FromArgb(70, 255, 255, 255));
