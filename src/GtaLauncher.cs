@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.85.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.85.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.86.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.86.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.85";
+    public const string LauncherVersion = "1.4.86";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -936,8 +936,8 @@ class Updater
             long got = 0;
             int r;
             while ((r = s.Read(buf, 0, buf.Length)) > 0)
-                if (cancelled != null && cancelled()) throw new IOException(L.T("已取消"));
             {
+                if (cancelled != null && cancelled()) throw new IOException(L.T("已取消"));
                 fs.Write(buf, 0, r);
                 got += r;
                 if (progress != null) progress(got, total);
