@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.89.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.89.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.90.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.90.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.89";
+    public const string LauncherVersion = "1.4.90";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -660,6 +660,38 @@ class Updater
         return tag.Groups[1].Value + "|" + url;
     }
 
+    public static string DetectPackageKind(string zipPath)
+    {
+        try
+        {
+            using (ZipArchive za = ZipFile.OpenRead(zipPath))
+            {
+                bool dlss = false, larp = false;
+                foreach (ZipArchiveEntry e in za.Entries)
+                {
+                    string rel = e.FullName.Replace('\\', '/');
+                    string fn = Path.GetFileName(rel);
+                    if (string.Equals(fn, "larp.exe", StringComparison.OrdinalIgnoreCase)) larp = true;
+                    if (fn.StartsWith("nvngx_dlss", StringComparison.OrdinalIgnoreCase) && fn.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) dlss = true;
+                }
+                if (larp) return "larp";
+                if (dlss) return "dlss";
+            }
+        }
+        catch { }
+        return "larp";
+    }
+    public static string InstalledDlssVersion(string root)
+    {
+        try
+        {
+            string p = Path.Combine(DlssDir(root), "nvngx_dlss.dll");
+            if (!File.Exists(p)) return "";
+            FileVersionInfo vi = FileVersionInfo.GetVersionInfo(p);
+            return string.IsNullOrEmpty(vi.FileVersion) ? "" : "v" + vi.FileVersion;
+        }
+        catch { return ""; }
+    }
     public static int InstallDlss(string zipPath, string root, out string detail)
     {
         detail = "";
@@ -1146,7 +1178,7 @@ class UpdateDialog : Form
         btnInstall.Click += delegate { InstallAsync(); };
 
         btnLocalZip = new Button();
-        StyleBtn(btnLocalZip, L.T("选择本机 UPDATE 包…"), LarpLauncher.S(348), by, LarpLauncher.S(250), bh);
+        StyleBtn(btnLocalZip, L.T("选择本机 UPDATE / DLSS 包…"), LarpLauncher.S(348), by, LarpLauncher.S(250), bh);
         btnLocalZip.Click += delegate { LocalZip(); };
 
         log = new TextBox();
@@ -1161,7 +1193,7 @@ class UpdateDialog : Form
         Controls.Add(log);
 
         Log(L.T("国内网络会自动尝试 GitHub 代理：gh-proxy.com / ghproxy.net / ghfast.top"));
-        Log(L.T("也可以从浏览器/网盘下载 Larp 的 UPDATE zip，再用左边「选择本机 UPDATE 包」离线覆盖。"));
+        Log(L.T("也可以从浏览器/网盘下载 Larp 的 UPDATE zip 或 DLSS（Streamline）包，再用「选择本机 UPDATE / DLSS 包」离线覆盖。"));
     }
 
     void Log(string s)
@@ -1245,16 +1277,28 @@ class UpdateDialog : Form
     {
         using (OpenFileDialog ofd = new OpenFileDialog())
         {
-            ofd.Filter = "Larp UPDATE 包 (*.zip)|*.zip|所有文件 (*.*)|*.*";
+            ofd.Filter = "更新包 (*.zip)|*.zip|所有文件 (*.*)|*.*";
             if (ofd.ShowDialog() != DialogResult.OK) return;
             try
             {
                 Log(L.T("开始用本机包覆盖：") + ofd.FileName);
+                string kind = Updater.DetectPackageKind(ofd.FileName);
                 string detail;
-                Updater.ApplyZip(ofd.FileName, root, out detail);
-                Log(L.T("更新完成：") + detail);
-                Log(L.T("重启游戏/启动器后生效。"));
-                lblLocal.Text = L.T("本地版本：") + Updater.LocalVersion(root);
+                if (kind == "dlss")
+                {
+                    int n = Updater.InstallDlss(ofd.FileName, root, out detail);
+                    string ver = Updater.InstalledDlssVersion(root);
+                    Log(L.T("DLSS 已离线安装：") + detail + (ver.Length > 0 ? " · " + ver : ""));
+                    Log(L.T("已放入 ") + Updater.DlssDir(root) + L.T("，重启游戏后生效。"));
+                    lblLatest.Text = L.T("DLSS 版本：") + ver;
+                }
+                else
+                {
+                    Updater.ApplyZip(ofd.FileName, root, out detail);
+                    Log(L.T("更新完成：") + detail);
+                    Log(L.T("重启游戏/启动器后生效。"));
+                    lblLocal.Text = L.T("本地版本：") + Updater.LocalVersion(root);
+                }
             }
             catch (Exception ex)
             {
@@ -3075,7 +3119,7 @@ class GtaForm : Form
                 L.T("当前 Larp 版本"), L.T("启动器版本"), L.T("DLSS 版本") };
             subs = new string[] { L.T("界面显示语言"), L.T("检测 Pre-release / RC 版本"), LarpLauncher.Root,
                 LarpLauncher.GameDir == null ? L.T("（未指定，点右侧选择）") : LarpLauncher.GameDir,
-                L.T("手动选择 UPDATE 包"), L.T("帮助与快捷键"), L.T("夸克网盘＋提取码 37LA"),
+                L.T("手动选择 UPDATE / DLSS 包"), L.T("帮助与快捷键"), L.T("夸克网盘＋提取码 37LA"),
                 L.T("打开最新发行版页面"), L.T("选择背景壁纸"), L.T("清除 Larp 缓存，下次启动重新编译"),
                 L.T("已安装的 Larp 版本"), L.T("当前启动器版本"), L.T("bin\\dlss 中的 DLSS 版本") };
             if (latestRcTag.Length > 0) subs[1] = subs[1] + " · " + L.T("可获取") + " " + latestRcTag;
