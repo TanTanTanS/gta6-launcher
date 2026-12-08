@@ -411,6 +411,7 @@ Each release has a bilingual description (English + 中文) and the same free/op
 | Version | Highlights / 内容 |
 |---|---|
 | [v1.3.0](https://github.com/TanTanTanS/larp-launcher/releases/tag/v1.3.0) | Background viewer (large preview, transparent arrows, no flicker) · 背景查看器（大图预览、透明箭头、无闪烁） |
+| [v1.4.0](https://github.com/TanTanTanS/larp-launcher/releases/tag/v1.4.0) | Launcher self-update button · 启动器「更新启动器」一键自更新 |
 | [v1.2.0](https://github.com/TanTanTanS/larp-launcher/releases/tag/v1.2.0) | 11-wallpaper slideshow · 11 张壁纸轮播 |
 
 All releases: <https://github.com/TanTanTanS/larp-launcher/releases>
