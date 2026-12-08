@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.81.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.81.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.83.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.83.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.81";
+    public const string LauncherVersion = "1.4.83";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -2945,6 +2945,7 @@ class GtaForm : Form
     {
         Graphics g = e.Graphics;
         if (L.Tag != navLangTag) { navLangTag = L.Tag; UpdateRowTexts(); ReloadCfgRows(); BuildNav(navTabY, navTabH, navTabW); LayoutRows(); }
+        try { gameRunning = GameRunningNow(); } catch { }
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
         int W = ClientSize.Width, H = ClientSize.Height;
@@ -4100,6 +4101,7 @@ class GtaForm : Form
                     p.Start();
                     p.BeginOutputReadLine();
                     p.BeginErrorReadLine();
+                    try { BeginInvoke((MethodInvoker)delegate { LarpLauncher.Busy = false; gameRunning = true; Invalidate(); }); } catch { }
                     // 等游戏窗口出现 + 自动过“选择账户 [F] / PLAYER [Shift]”这一屏
                     bool autopass = Environment.GetEnvironmentVariable("GTA_AUTOPASS") != "0";
                     int tries = 0;
