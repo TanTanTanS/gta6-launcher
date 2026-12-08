@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.5.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.5.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.6.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.6.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.5";
+    public const string LauncherVersion = "1.4.6";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -2832,14 +2832,9 @@ class GtaForm : Form
 
         if (b.Id == ID_LAUNCHER_UPDATE)
         {
-            if (b.Hover) { using (SolidBrush hb = new SolidBrush(Color.FromArgb(45, 255, 255, 255))) g.FillEllipse(hb, r); }
-            if (launcherUpdateAvailable || b.Hover)
-            {
-                Color ring = launcherUpdateAvailable ? Color.FromArgb(235, 255, 168, 40) : Color.FromArgb(130, 255, 255, 255);
-                using (Pen p = new Pen(ring, Math.Max(1f, (float)LarpLauncher.S(1)))) g.DrawEllipse(p, r);
-            }
-            using (Font f2 = new Font("Segoe UI Symbol", 12f))
-                TextRenderer.DrawText(g, "↻", f2, r, launcherUpdateAvailable ? Color.FromArgb(255, 190, 70) : Color.FromArgb(235, 240, 242, 250), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Color gc = launcherUpdateAvailable ? Color.FromArgb(255, 190, 70) : (b.Hover ? Color.White : Color.FromArgb(225, 240, 241, 248));
+            using (Font f2 = new Font("Segoe UI Symbol", 13f))
+                TextRenderer.DrawText(g, "↻", f2, r, gc, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             return;
         }
         if (b.Id == ID_ABOUT)
