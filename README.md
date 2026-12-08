@@ -404,3 +404,13 @@ Lanceur monofichier pour **larp** — la couche de compatibilité GTA VI (Xbox S
 3. ボタンの案内どおりに：**ゲームを設定** → **Larp をインストール** → **ゲーム開始**
 4. ゲーム内：F10 で Larp メニュー、F9 でフレームレート表示。アカウント画面では F（アカウント選択）→ Shift（PLAYER 確認）を自動入力
 5. 設定パネル：言語切替、設定のエクスポート／インポート、オフライン更新、**ゲーム本体を取得**（Quark ドライブ、コード 37LA を自動コピー）
+## Releases / 发行版
+
+Each release has a bilingual description (English + 中文) and the same free/open-source anti-scam notice. 每个发行版都带中英双语说明和免费开源/防诈骗声明。
+
+| Version | Highlights / 内容 |
+|---|---|
+| [v1.3.0](https://github.com/TanTanTanS/larp-launcher/releases/tag/v1.3.0) | Background viewer (large preview, transparent arrows, no flicker) · 背景查看器（大图预览、透明箭头、无闪烁） |
+| [v1.2.0](https://github.com/TanTanTanS/larp-launcher/releases/tag/v1.2.0) | 11-wallpaper slideshow · 11 张壁纸轮播 |
+
+All releases: <https://github.com/TanTanTanS/larp-launcher/releases>
