@@ -1464,12 +1464,55 @@ class SaveManagerForm : Form
 }
 class BackgroundPickerForm : Form
 {
-    readonly Action<int> apply;
     readonly List<Image> bgs;
-    int selected = -1;
-    readonly List<Panel> cells = new List<Panel>();
+    readonly Action<int> applyAction;
+    int selected;          // 0 = 轮播, k>=1 => 背景 k
+    readonly int count;
+    readonly Image[] thumbs;
+    Rectangle previewRect, stripRect, applyRect, closeRect, leftRect, rightRect;
+    int thumbW, thumbH, thumbGap;
+    int hoverThumb = -1;
+    int hoverBtn = 0; // 1=auto? use: 1 left 2 right 3 apply 4 close
+    bool drag; Point dragStart;
 
-    static GraphicsPath RoundedPath(Rectangle r, int rad)
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ReleaseCapture();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    public BackgroundPickerForm(List<Image> backgrounds, int current, Action<int> applyCb)
+    {
+        bgs = backgrounds;
+        applyAction = applyCb;
+        count = bgs.Count + 1;
+        selected = current < 0 ? 0 : Math.Min(current + 1, count - 1);
+
+        Text = L.T("背景选择");
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterParent;
+        ShowInTaskbar = false;
+        KeyPreview = true;
+        BackColor = Color.FromArgb(16, 16, 22);
+        Size = new Size(LarpLauncher.S(1200), LarpLauncher.S(800));
+        try { using (GraphicsPath gp = Round(new Rectangle(0, 0, Width, Height), LarpLauncher.S(16))) Region = new Region(gp); } catch { }
+
+        thumbW = LarpLauncher.S(88);
+        thumbH = LarpLauncher.S(50);
+        thumbGap = LarpLauncher.S(5);
+        previewRect = new Rectangle(LarpLauncher.S(28), LarpLauncher.S(64), Width - LarpLauncher.S(56), LarpLauncher.S(452));
+        stripRect = new Rectangle(LarpLauncher.S(28), LarpLauncher.S(536), Width - LarpLauncher.S(56), LarpLauncher.S(100));
+        leftRect = new Rectangle(LarpLauncher.S(40), previewRect.Y + previewRect.Height / 2 - LarpLauncher.S(28), LarpLauncher.S(56), LarpLauncher.S(56));
+        rightRect = new Rectangle(Width - LarpLauncher.S(40) - LarpLauncher.S(56), leftRect.Y, LarpLauncher.S(56), LarpLauncher.S(56));
+        int by = Height - LarpLauncher.S(96);
+        applyRect = new Rectangle(Width / 2 - LarpLauncher.S(220), by, LarpLauncher.S(200), LarpLauncher.S(52));
+        closeRect = new Rectangle(Width / 2 + LarpLauncher.S(20), by, LarpLauncher.S(200), LarpLauncher.S(52));
+
+        thumbs = new Image[count];
+        thumbs[0] = MakeAutoThumb(thumbW * 2, thumbH * 2);
+        for (int i = 0; i < bgs.Count; i++) thumbs[i + 1] = MakeThumb(bgs[i], thumbW * 2, thumbH * 2);
+    }
+
+    static GraphicsPath Round(Rectangle r, int rad)
     {
         GraphicsPath p = new GraphicsPath();
         int dd = Math.Max(2, rad * 2);
@@ -1483,117 +1526,16 @@ class BackgroundPickerForm : Form
         return p;
     }
 
-    public BackgroundPickerForm(List<Image> backgrounds, int current, Action<int> applyAction)
+    int ApplyValue() { return selected == 0 ? -1 : selected - 1; }
+
+    void ApplyAndClose()
     {
-        bgs = backgrounds;
-        selected = current;
-        apply = applyAction;
-        Text = L.T("背景选择");
-        FormBorderStyle = FormBorderStyle.None;
-        StartPosition = FormStartPosition.CenterParent;
-        ShowInTaskbar = false;
-        KeyPreview = true;
-        BackColor = Color.FromArgb(18, 18, 26);
-        int cols = 4, cellW = LarpLauncher.S(200), cellH = LarpLauncher.S(148), gap = LarpLauncher.S(14);
-        int rows = (bgs.Count + 1 + cols - 1) / cols;
-        int w = LarpLauncher.S(24) * 2 + cols * cellW + (cols - 1) * gap;
-        int h = LarpLauncher.S(88) + rows * (cellH + gap) + LarpLauncher.S(56) + LarpLauncher.S(20);
-        Size = new Size(w, h);
-        try { using (GraphicsPath gp = RoundedPath(new Rectangle(0, 0, w, h), LarpLauncher.S(16))) Region = new Region(gp); } catch { }
-
-        Label lblTitle = new Label();
-        lblTitle.Text = L.T("背景选择");
-        lblTitle.Font = new Font("Microsoft YaHei UI", 15f, FontStyle.Bold);
-        lblTitle.ForeColor = Color.FromArgb(255, 45, 111);
-        lblTitle.AutoSize = false;
-        lblTitle.SetBounds(LarpLauncher.S(24), LarpLauncher.S(18), LarpLauncher.S(500), LarpLauncher.S(36));
-        lblTitle.MouseDown += delegate (object s2, MouseEventArgs e2) { if (e2.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } };
-        Controls.Add(lblTitle);
-
-        Label lblHint = new Label();
-        lblHint.Text = L.T("轮播") + " / " + L.T("背景");
-        lblHint.ForeColor = Color.FromArgb(170, 195, 200, 214);
-        lblHint.Font = new Font("Microsoft YaHei UI", 9f);
-        lblHint.SetBounds(LarpLauncher.S(24), LarpLauncher.S(56), LarpLauncher.S(700), LarpLauncher.S(20));
-        Controls.Add(lblHint);
-
-        int x0 = LarpLauncher.S(24), y0 = LarpLauncher.S(88);
-        int idx = 0;
-        AddCell(L.T("轮播"), MakeAutoThumb(), -1, x0, y0, cellW, cellH, gap, cols);
-        for (int i = 0; i < bgs.Count; i++)
-        {
-            idx++;
-            AddCell(L.T("背景") + " " + (i + 1), MakeThumb(bgs[i]), i, x0, y0, cellW, cellH, gap, cols);
-        }
-
-        Button btnClose = new Button();
-        btnClose.Text = L.T("关闭");
-        btnClose.SetBounds(w - LarpLauncher.S(24) - LarpLauncher.S(140), h - LarpLauncher.S(24) - LarpLauncher.S(40), LarpLauncher.S(140), LarpLauncher.S(40));
-        btnClose.FlatStyle = FlatStyle.Flat;
-        btnClose.FlatAppearance.BorderColor = Color.FromArgb(80, 84, 96);
-        btnClose.BackColor = Color.FromArgb(34, 34, 46);
-        btnClose.ForeColor = Color.White;
-        btnClose.Font = new Font("Microsoft YaHei UI", 10f);
-        btnClose.Click += delegate { Close(); };
-        Controls.Add(btnClose);
-
-        RefreshSelection();
+        if (applyAction != null) applyAction(ApplyValue());
+        Close();
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    static extern bool ReleaseCapture();
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-    int cellCounter;
-
-    void AddCell(string label, Image thumb, int index, int x0, int y0, int cw, int ch, int gap, int cols)
+    Image MakeThumb(Image src, int tw, int th)
     {
-        int col = cellCounter % cols, row = cellCounter / cols;
-        cellCounter++;
-        Panel p = new Panel();
-        p.SetBounds(x0 + col * (cw + gap), y0 + row * (ch + gap), cw, ch);
-        p.BackColor = Color.FromArgb(30, 30, 40);
-        p.Padding = new Padding(LarpLauncher.S(4));
-        PictureBox pic = new PictureBox();
-        pic.Image = thumb;
-        pic.SizeMode = PictureBoxSizeMode.Zoom;
-        pic.Dock = DockStyle.Fill;
-        pic.BackColor = Color.FromArgb(24, 24, 32);
-        Label lb = new Label();
-        lb.Text = label;
-        lb.TextAlign = ContentAlignment.MiddleCenter;
-        lb.Dock = DockStyle.Bottom;
-        lb.Height = LarpLauncher.S(26);
-        lb.ForeColor = Color.FromArgb(225, 228, 236);
-        lb.Font = new Font("Microsoft YaHei UI", 9f);
-        lb.BackColor = Color.FromArgb(30, 30, 40);
-        p.Controls.Add(pic);
-        p.Controls.Add(lb);
-        int captured = index;
-        EventHandler click = delegate
-        {
-            selected = captured;
-            if (apply != null) apply(captured);
-            RefreshSelection();
-        };
-        p.Click += click; pic.Click += click; lb.Click += click;
-        cells.Add(p);
-        Controls.Add(p);
-    }
-
-    void RefreshSelection()
-    {
-        for (int i = 0; i < cells.Count; i++)
-        {
-            bool sel = (i - 1) == selected;
-            cells[i].BackColor = sel ? Color.FromArgb(255, 45, 111) : Color.FromArgb(30, 30, 40);
-            cells[i].Invalidate();
-        }
-    }
-
-    Image MakeThumb(Image src)
-    {
-        int tw = LarpLauncher.S(200), th = LarpLauncher.S(112);
         Bitmap b = new Bitmap(tw, th);
         using (Graphics g = Graphics.FromImage(b))
         {
@@ -1605,9 +1547,8 @@ class BackgroundPickerForm : Form
         return b;
     }
 
-    Image MakeAutoThumb()
+    Image MakeAutoThumb(int tw, int th)
     {
-        int tw = LarpLauncher.S(200), th = LarpLauncher.S(112);
         Bitmap b = new Bitmap(tw, th);
         using (Graphics g = Graphics.FromImage(b))
         {
@@ -1615,20 +1556,144 @@ class BackgroundPickerForm : Form
             int n = Math.Min(4, bgs.Count);
             for (int i = 0; i < n; i++)
             {
-                double sc = Math.Max((double)(tw / 2) / bgs[i].Width, (double)(th / 2) / bgs[i].Height);
+                int halfW = tw / 2, halfH = th / 2;
+                int ox = (i % 2) * halfW, oy = (i / 2) * halfH;
+                double sc = Math.Max((double)halfW / bgs[i].Width, (double)halfH / bgs[i].Height);
                 int iw = (int)(bgs[i].Width * sc), ih = (int)(bgs[i].Height * sc);
-                int ox = (i % 2) * (tw / 2), oy = (i / 2) * (th / 2);
-                g.SetClip(new Rectangle(ox, oy, tw / 2, th / 2));
-                g.DrawImage(bgs[i], ox + (tw / 2 - iw) / 2, oy + (th / 2 - ih) / 2, iw, ih);
+                g.SetClip(new Rectangle(ox, oy, halfW, halfH));
+                g.DrawImage(bgs[i], ox + (halfW - iw) / 2, oy + (halfH - ih) / 2, iw, ih);
             }
             g.ResetClip();
-            using (SolidBrush bg2 = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillRectangle(bg2, 0, 0, tw, th);
-            TextRenderer.DrawText(g, L.T("轮播"), new Font("Microsoft YaHei UI", 12f, FontStyle.Bold), new Rectangle(0, 0, tw, th), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            using (SolidBrush bb = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillRectangle(bb, 0, 0, tw, th);
+            TextRenderer.DrawText(g, L.T("轮播"), new Font("Microsoft YaHei UI", 14f, FontStyle.Bold), new Rectangle(0, 0, tw, th), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
         return b;
     }
 
-    protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Escape) Close(); }
+    Rectangle ThumbRect(int i)
+    {
+        int total = count * thumbW + (count - 1) * thumbGap;
+        int x0 = (Width - total) / 2;
+        return new Rectangle(x0 + i * (thumbW + thumbGap), stripRect.Y, thumbW, thumbH);
+    }
+
+    void DrawImageFit(Graphics g, Image img, Rectangle area)
+    {
+        double sc = Math.Min((double)area.Width / img.Width, (double)area.Height / img.Height);
+        int iw = Math.Max(1, (int)(img.Width * sc)), ih = Math.Max(1, (int)(img.Height * sc));
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        g.DrawImage(img, area.X + (area.Width - iw) / 2, area.Y + (area.Height - ih) / 2, iw, ih);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        Graphics g = e.Graphics;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        using (SolidBrush bg = new SolidBrush(BackColor)) g.FillRectangle(bg, ClientRectangle);
+        using (Pen border = new Pen(Color.FromArgb(80, 255, 255, 255), 1f)) g.DrawPath(border, Round(new Rectangle(0, 0, Width - 1, Height - 1), LarpLauncher.S(16)));
+
+        TextRenderer.DrawText(g, L.T("背景选择"), new Font("Microsoft YaHei UI", 15f, FontStyle.Bold), new Rectangle(LarpLauncher.S(28), LarpLauncher.S(16), LarpLauncher.S(600), LarpLauncher.S(38)), Color.FromArgb(255, 45, 111), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        string hint = L.T("轮播") + " / " + L.T("背景") + "    ◀ ▶ 切换   Enter 应用";
+        TextRenderer.DrawText(g, hint, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(28), LarpLauncher.S(50), Width - LarpLauncher.S(56), LarpLauncher.S(20)), Color.FromArgb(170, 195, 200, 214), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+
+        // 大预览
+        using (SolidBrush pb = new SolidBrush(Color.FromArgb(8, 8, 12))) g.FillRectangle(pb, previewRect);
+        if (selected == 0) DrawImageFit(g, thumbs[0], previewRect);
+        else if (selected - 1 < bgs.Count) DrawImageFit(g, bgs[selected - 1], previewRect);
+        else DrawImageFit(g, thumbs[0], previewRect);
+        using (Pen pp = new Pen(Color.FromArgb(55, 255, 255, 255), 1f)) g.DrawRectangle(pp, previewRect);
+        string pos = (selected + 1) + " / " + count;
+        TextRenderer.DrawText(g, pos, new Font("Microsoft YaHei UI", 9f), new Rectangle(previewRect.Right - LarpLauncher.S(90), previewRect.Bottom - LarpLauncher.S(28), LarpLauncher.S(78), LarpLauncher.S(22)), Color.FromArgb(190, 220, 224, 232), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+
+        // 左右箭头
+        DrawArrow(g, leftRect, "◀", hoverBtn == 1);
+        DrawArrow(g, rightRect, "▶", hoverBtn == 2);
+
+        // 底部缩略图
+        for (int i = 0; i < count; i++)
+        {
+            Rectangle tr = ThumbRect(i);
+            bool sel = i == selected;
+            bool hov = i == hoverThumb;
+            using (SolidBrush tb = new SolidBrush(Color.FromArgb(24, 24, 32))) g.FillRectangle(tb, tr);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.DrawImage(thumbs[i], tr);
+            if (sel) using (Pen sp = new Pen(Color.FromArgb(255, 45, 111), LarpLauncher.S(2))) g.DrawRectangle(sp, tr.X, tr.Y, tr.Width - 1, tr.Height - 1);
+            else using (Pen sp = new Pen(Color.FromArgb(hov ? 170 : 70, 255, 255, 255), 1f)) g.DrawRectangle(sp, tr.X, tr.Y, tr.Width - 1, tr.Height - 1);
+        }
+
+        // 按钮
+        DrawButton(g, applyRect, L.T("应用"), true, hoverBtn == 3);
+        DrawButton(g, closeRect, L.T("关闭"), false, hoverBtn == 4);
+    }
+
+    void DrawArrow(Graphics g, Rectangle r, string ch, bool hover)
+    {
+        if (hover) using (SolidBrush hb = new SolidBrush(Color.FromArgb(90, 255, 255, 255))) g.FillEllipse(hb, r);
+        using (Pen p = new Pen(Color.FromArgb(hover ? 255 : 200, 255, 255, 255), 1.6f)) g.DrawEllipse(p, r);
+        TextRenderer.DrawText(g, ch, new Font("Segoe UI", 15f, FontStyle.Bold), r, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+
+    void DrawButton(Graphics g, Rectangle r, string text, bool primary, bool hover)
+    {
+        using (GraphicsPath gp = Round(r, LarpLauncher.S(13)))
+        {
+            Color fill = primary ? (hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111)) : (hover ? Color.FromArgb(52, 52, 66) : Color.FromArgb(34, 34, 46));
+            using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, gp);
+            if (!primary) using (Pen p = new Pen(Color.FromArgb(85, 255, 255, 255), 1f)) g.DrawPath(p, gp);
+        }
+        TextRenderer.DrawText(g, text, new Font("Microsoft YaHei UI", 11f, FontStyle.Bold), r, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (drag)
+        {
+            Point cp = Cursor.Position;
+            Location = new Point(Location.X + cp.X - dragStart.X, Location.Y + cp.Y - dragStart.Y);
+            dragStart = cp;
+            return;
+        }
+        int oldThumb = hoverThumb, oldBtn = hoverBtn;
+        hoverThumb = -1;
+        for (int i = 0; i < count; i++) if (ThumbRect(i).Contains(e.Location)) { hoverThumb = i; break; }
+        hoverBtn = leftRect.Contains(e.Location) ? 1 : rightRect.Contains(e.Location) ? 2 : applyRect.Contains(e.Location) ? 3 : (closeRect.Contains(e.Location) ? 4 : 0);
+        if (oldThumb != hoverThumb || oldBtn != hoverBtn) Invalidate();
+        Cursor = (hoverThumb >= 0 || hoverBtn > 0) ? Cursors.Hand : Cursors.Default;
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) return;
+        if (closeRect.Contains(e.Location)) { Close(); return; }
+        if (applyRect.Contains(e.Location)) { ApplyAndClose(); return; }
+        if (leftRect.Contains(e.Location)) { selected = (selected + count - 1) % count; Invalidate(); return; }
+        if (rightRect.Contains(e.Location)) { selected = (selected + 1) % count; Invalidate(); return; }
+        for (int i = 0; i < count; i++) if (ThumbRect(i).Contains(e.Location)) { selected = i; Invalidate(); return; }
+        drag = true; dragStart = Cursor.Position;
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); drag = false; }
+
+    protected override void OnDoubleClick(EventArgs e)
+    {
+        base.OnDoubleClick(e);
+        Point cp = PointToClient(Cursor.Position);
+        if (previewRect.Contains(cp) && (selected == 0 || selected - 1 < bgs.Count)) ApplyAndClose();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode == Keys.Escape) Close();
+        else if (e.KeyCode == Keys.Left) { selected = (selected + count - 1) % count; Invalidate(); }
+        else if (e.KeyCode == Keys.Right) { selected = (selected + 1) % count; Invalidate(); }
+        else if (e.KeyCode == Keys.Enter) ApplyAndClose();
+    }
 }
 class GtaForm : Form
 {
