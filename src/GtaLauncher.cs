@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.8.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.8.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.9.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.9.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.8";
+    public const string LauncherVersion = "1.4.9";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -743,12 +743,13 @@ class Updater
 
     public static void DownloadWithProgress(string url, string dest, int timeoutMs, Action<long, long> progress)
     {
-        try { DownloadProgressFrom(url, dest, timeoutMs, progress); return; } catch { }
+        string last = "";
+        try { DownloadProgressFrom(url, dest, timeoutMs, progress); return; } catch (Exception ex) { last = ex.Message; }
         foreach (string m in Mirrors)
         {
-            try { DownloadProgressFrom(m + url, dest, timeoutMs, progress); return; } catch { }
+            try { DownloadProgressFrom(m + url, dest, timeoutMs, progress); return; } catch (Exception ex) { last = ex.Message; }
         }
-        throw new Exception(L.T("下载失败：GitHub 直连和所有代理都不通。"));
+        throw new Exception(L.T("下载失败：") + (last.Length > 0 ? last : L.T("GitHub 直连和所有代理都不通。")));
     }
 
     static void DownloadProgressFrom(string url, string dest, int timeoutMs, Action<long, long> progress)
@@ -771,6 +772,7 @@ class Updater
                 got += r;
                 if (progress != null) progress(got, total);
             }
+            if (total > 0 && got != total) throw new IOException(L.T("下载被中断（文件不完整）"));
         }
     }
 
@@ -2513,7 +2515,7 @@ class GtaForm : Form
                     url = lp.Length > 1 ? lp[1] : "";
                 }
                 BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载启动器") + " " + tag + " …"; Invalidate(); });
-                Updater.DownloadWithProgress(url, tmp, 300000, delegate (long got, long total)
+                Action<long, long> prog = delegate (long got, long total)
                 {
                     try
                     {
@@ -2521,8 +2523,10 @@ class GtaForm : Form
                         BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载启动器") + " " + tag + "…" + pct; Invalidate(); });
                     }
                     catch { }
-                });
-                if (!File.Exists(tmp) || new FileInfo(tmp).Length < 3000000) throw new Exception(L.T("下载文件不完整。"));
+                };
+                try { Updater.DownloadWithProgress(url, tmp, 300000, prog); }
+                catch { Thread.Sleep(1500); Updater.DownloadWithProgress(url, tmp, 300000, prog); }
+                if (!File.Exists(tmp) || new FileInfo(tmp).Length < 3000000) throw new Exception(L.T("下载被中断（文件不完整），已取消替换。请重试，或到 Releases 手动下载。"));
                 // 校验下载到的启动器版本（防止代理缓存返回旧文件）
                 Version newVer = null, curVer = Version.Parse(LarpLauncher.LauncherVersion);
                 try
