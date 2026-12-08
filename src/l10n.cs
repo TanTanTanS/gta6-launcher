@@ -190,6 +190,19 @@ static class L
         d["存档位置"] = new string[] { "存檔位置", "Save locations", "Расположения сохранений", "Emplacements des sauvegardes", "セーブの場所" };
         d["正在自动搜索存档位置…"] = new string[] { "正在自動搜尋存檔位置…", "Auto-searching for save locations…", "Автопоиск расположений сохранений…", "Recherche automatique des sauvegardes…", "セーブ位置を自動検索中…" };
         d["自动发现"] = new string[] { "自動發現", "Auto-discovered", "Найдено автоматически", "Découvert", "自動検出" };
+        d["安装 DLSS"] = new string[] { "安裝 DLSS", "Install DLSS", "Установить DLSS", "Installer DLSS", "DLSS をインストール" };
+        d["更新 DLSS"] = new string[] { "更新 DLSS", "Update DLSS", "Обновить DLSS", "Mettre à jour DLSS", "DLSS を更新" };
+        d["正在获取 DLSS 最新版本…"] = new string[] { "正在取得 DLSS 最新版本…", "Fetching latest DLSS…", "Получение последней версии DLSS…", "Recherche de la dernière version de DLSS…", "最新の DLSS を取得中…" };
+        d["正在下载 DLSS"] = new string[] { "正在下載 DLSS", "Downloading DLSS", "Загрузка DLSS", "Téléchargement de DLSS", "DLSS をダウンロード中" };
+        d["正在解压 DLSS…"] = new string[] { "正在解壓 DLSS…", "Extracting DLSS…", "Распаковка DLSS…", "Extraction de DLSS…", "DLSS を解凍中…" };
+        d["正在安装 DLSS…"] = new string[] { "正在安裝 DLSS…", "Installing DLSS…", "Установка DLSS…", "Installation de DLSS…", "DLSS をインストール中…" };
+        d["DLSS 已更新到"] = new string[] { "DLSS 已更新至", "DLSS updated to", "DLSS обновлён до", "DLSS mis à jour vers", "DLSS を更新しました" };
+        d["DLSS 安装失败："] = new string[] { "DLSS 安裝失敗：", "DLSS install failed:", "Ошибка установки DLSS:", "Échec de l'installation de DLSS :", "DLSS のインストールに失敗:" };
+        d["游戏正在运行，请先退出游戏再安装 DLSS。"] = new string[] { "遊戲正在執行，請先退出遊戲再安裝 DLSS。", "The game is running. Exit it before installing DLSS.", "Игра запущена. Закройте игру перед установкой DLSS.", "Le jeu est en cours d'exécution. Quittez-le avant d'installer DLSS.", "ゲームが実行中です。終了してから DLSS をインストールしてください。" };
+        d["DLSS 未安装"] = new string[] { "未安裝 DLSS", "DLSS not installed", "DLSS не установлен", "DLSS non installé", "DLSS 未インストール" };
+        d["DLSS 已是最新"] = new string[] { "DLSS 已是最新", "DLSS is up to date", "DLSS актуален", "DLSS est à jour", "DLSS は最新です" };
+        d["DLSS 有更新"] = new string[] { "DLSS 有更新", "DLSS update available", "Доступно обновление DLSS", "Mise à jour DLSS disponible", "DLSS の更新があります" };
+        d["DLSS 已安装"] = new string[] { "DLSS 已安裝", "DLSS installed", "DLSS установлен", "DLSS installé", "DLSS インストール済み" };
         return d;
     }
 }

@@ -518,6 +518,71 @@ class Updater
         return L.T("未知");
     }
 
+    public const string DlssRepo = "NVIDIA-RTX/Streamline";
+    public static readonly string[] DlssDlls = new string[] { "nvngx_dlss.dll", "nvngx_dlssd.dll", "nvngx_dlssg.dll" };
+
+    public static string DlssDir(string root) { return Path.Combine(root, "bin", "dlss"); }
+
+    public static bool DlssInstalled(string root)
+    {
+        try
+        {
+            string dir = DlssDir(root);
+            foreach (string f in DlssDlls) if (!File.Exists(Path.Combine(dir, f))) return false;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    public static string CheckLatestDlss()
+    {
+        string used;
+        string json = TryGet("https://api.github.com/repos/" + DlssRepo + "/releases/latest", 15000, out used);
+        if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。"));
+        Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+        if (!tag.Success) throw new Exception(L.T("GitHub 返回内容无法解析（可能被代理改写）。"));
+        string url = "";
+        foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+        {
+            string u = m.Groups[1].Value;
+            string fn = u.Substring(u.LastIndexOf('/') + 1);
+            if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+            if (fn.IndexOf("aarch64", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            if (fn.IndexOf("arm64ec", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            if (fn.IndexOf("streamline", StringComparison.OrdinalIgnoreCase) < 0) continue;
+            url = u; break;
+        }
+        if (url.Length == 0) throw new Exception(L.T("这个 release 里没有 zip 资产。"));
+        return tag.Groups[1].Value + "|" + url;
+    }
+
+    public static int InstallDlss(string zipPath, string root, out string detail)
+    {
+        detail = "";
+        string dir = DlssDir(root);
+        Directory.CreateDirectory(dir);
+        int n = 0;
+        using (ZipArchive za = ZipFile.OpenRead(zipPath))
+        {
+            foreach (ZipArchiveEntry e in za.Entries)
+            {
+                string rel = e.FullName.Replace('\\', '/');
+                if (rel.IndexOf("development", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (rel.IndexOf("bin/x64/", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                string fn = Path.GetFileName(rel);
+                if (string.IsNullOrEmpty(fn)) continue;
+                if (!fn.StartsWith("nvngx_dlss", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!fn.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) continue;
+                string dst = Path.Combine(dir, fn);
+                try { if (File.Exists(dst)) File.SetAttributes(dst, FileAttributes.Normal); } catch { }
+                e.ExtractToFile(dst, true);
+                n++;
+            }
+        }
+        if (n == 0) throw new Exception(L.T("DLSS 包里没有 nvngx_dlss DLL（可能不是完整包）。"));
+        detail = n + " DLL";
+        return n;
+    }
     static string HttpGet(string url, int timeoutMs)
     {
         HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
@@ -916,6 +981,7 @@ class LauncherConfig
     public bool Notice = true;
     public string Bg = "auto";
     public string SavePaths = "";
+    public string DlssVersion = "";
 
     public static string FilePath { get { return Path.Combine(LarpLauncher.ExeDir, "launcher.ini"); } }
 
@@ -937,6 +1003,7 @@ class LauncherConfig
                     else if (k == "notice") c.Notice = v != "0";
                     else if (k == "bg") c.Bg = v;
                     else if (k == "save_paths") c.SavePaths = v;
+                    else if (k == "dlss_version") c.DlssVersion = v;
                 }
         }
         catch { }
@@ -947,7 +1014,7 @@ class LauncherConfig
     {
         try
         {
-            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine + "bg=" + Bg + Environment.NewLine + "save_paths=" + SavePaths + Environment.NewLine, new UTF8Encoding(false));
+            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine + "bg=" + Bg + Environment.NewLine + "save_paths=" + SavePaths + Environment.NewLine + "dlss_version=" + DlssVersion + Environment.NewLine, new UTF8Encoding(false));
         }
         catch { }
     }
@@ -1919,6 +1986,10 @@ class GtaForm : Form
     bool updateAvailable;
     string updateStatus = "正在检查更新…";
     string primaryBusyText = "";
+    string dlssLatestTag = "";
+    string dlssLatestUrl = "";
+    bool dlssNeedInstall;
+    bool dlssUpdateAvailable;
     bool bgAuto = true;
     int bgIndex;
     System.Windows.Forms.Timer bgTimer;
@@ -2099,6 +2170,8 @@ class GtaForm : Form
         {
             localVer = "";
             updateAvailable = false;
+            dlssNeedInstall = false;
+            dlssUpdateAvailable = false;
             updateStatus = HasGame ? L.T("尚未安装 Larp —— 点「安装 Larp」联网安装") : L.T("尚未设置游戏路径 —— 点「配置游戏」");
         }
         Invalidate();
@@ -2122,32 +2195,90 @@ class GtaForm : Form
     void CheckUpdatesThread()
     {
         string st = "";
+        string tag = "", url = "", local = "";
+        bool newer = false, needDlss = false, updDlss = false;
+        string dTag = "", dUrl = "", dSt = "", adoptDlss = "";
         try
         {
             bool amd = Updater.AmdMode;
             string packed = Updater.CheckLatest(LarpLauncher.Root);
             string[] parts = packed.Split('|');
-            string tag = parts[0], asset = parts[1], url = parts[2], local = parts[3];
+            tag = parts[0]; url = parts[2]; local = parts[3];
             string numTag = parts.Length > 4 ? parts[4] : tag;
-            bool newer = VersionGreater(numTag, local) || (amd && !Updater.LocalIsAmd(LarpLauncher.Root) && tag.Length > 0);
+            newer = VersionGreater(numTag, local) || (amd && !Updater.LocalIsAmd(LarpLauncher.Root) && tag.Length > 0);
             if (newer && url.Length > 0) st = L.T("本地版本 ") + local + L.T(" · 发现新版本 ") + tag + L.T("，可一键更新");
             else if (newer) st = L.T("本地版本 ") + local + L.T(" · 发现 ") + tag + L.T("（无 UPDATE 包）");
             else st = L.T("本地版本 ") + local + L.T(" · 已是最新");
             if (amd) st += " (AMD)";
+            // DLSS（NVIDIA Streamline）检查
+            if (Updater.IsLarpDir(LarpLauncher.Root))
+            {
+                try
+                {
+                    string packedD = Updater.CheckLatestDlss();
+                    string[] dp = packedD.Split('|');
+                    dTag = dp[0];
+                    dUrl = dp.Length > 1 ? dp[1] : "";
+                    if (!Updater.DlssInstalled(LarpLauncher.Root))
+                    {
+                        needDlss = true;
+                        dSt = L.T("DLSS 未安装");
+                    }
+                    else
+                    {
+                        string localD = cfg != null ? cfg.DlssVersion : "";
+                        if (string.IsNullOrEmpty(localD))
+                        {
+                            adoptDlss = dTag;
+                            dSt = L.T("DLSS 已是最新");
+                        }
+                        else if (VersionGreater(dTag, localD))
+                        {
+                            updDlss = true;
+                            dSt = L.T("DLSS 有更新 ") + dTag;
+                        }
+                        else dSt = L.T("DLSS 已是最新");
+                    }
+                }
+                catch { }
+            }
+        }
+        catch
+        {
+            try
+            {
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    updateStatus = L.T("本地版本 ") + localVer + L.T(" · 离线（检查更新失败）");
+                    Invalidate();
+                });
+            }
+            catch { }
+            return;
+        }
+        if (dSt.Length > 0) st += " · " + dSt;
+        try
+        {
             BeginInvoke((MethodInvoker)delegate
             {
                 localVer = local;
                 latestTag = tag;
                 updateUrl = url;
                 updateAvailable = newer && url.Length > 0;
+                dlssLatestTag = dTag;
+                dlssLatestUrl = dUrl;
+                dlssNeedInstall = needDlss;
+                dlssUpdateAvailable = updDlss;
+                if (adoptDlss.Length > 0 && cfg != null && string.IsNullOrEmpty(cfg.DlssVersion))
+                {
+                    cfg.DlssVersion = adoptDlss;
+                    cfg.Save();
+                }
                 updateStatus = st;
                 Invalidate();
             });
         }
-        catch
-        {
-            try { BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("本地版本 ") + localVer + L.T(" · 离线（检查更新失败）"); Invalidate(); }); } catch { }
-        }
+        catch { }
     }
 
     void Recheck()
@@ -2218,7 +2349,89 @@ class GtaForm : Form
         t.IsBackground = true;
         t.Start();
     }
-    static GraphicsPath Round(Rectangle r, int rad)
+    void StartDlssInstall()
+    {
+        if (LarpLauncher.Busy) return;
+        if (!HasLarp) { InstallLarp(); return; }
+        if (Process.GetProcessesByName("larp").Length > 0)
+        {
+            Dlg.Info(this, L.T("游戏正在运行，请先退出游戏再安装 DLSS。"));
+            return;
+        }
+        string tag0 = dlssLatestTag, url0 = dlssLatestUrl;
+        LarpLauncher.Busy = true;
+        primaryBusyText = dlssNeedInstall ? "正在安装 DLSS…" : "正在更新 DLSS…";
+        updateStatus = L.T("正在获取 DLSS 最新版本…");
+        Invalidate();
+        Thread t = new Thread(delegate ()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "streamline-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".zip");
+            try
+            {
+                string tag = tag0, url = url0;
+                if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(tag))
+                {
+                    string packedD = Updater.CheckLatestDlss();
+                    string[] dp = packedD.Split('|');
+                    tag = dp[0]; url = dp.Length > 1 ? dp[1] : "";
+                }
+                // 旧 DLL 先备份
+                try
+                {
+                    string dir = Updater.DlssDir(LarpLauncher.Root);
+                    if (Directory.Exists(dir))
+                    {
+                        string bak = Path.Combine(LarpLauncher.Root, "bin", "dlss.bak-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+                        Directory.CreateDirectory(bak);
+                        foreach (string f in Directory.GetFiles(dir, "*.dll"))
+                            File.Copy(f, Path.Combine(bak, Path.GetFileName(f)), true);
+                    }
+                }
+                catch { }
+                BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 DLSS ") + tag + " …"; Invalidate(); });
+                Updater.DownloadWithProgress(url, tmp, 900000, delegate (long got, long total)
+                {
+                    try
+                    {
+                        string pct = total > 0 ? " " + (got * 100 / total) + "%" : " " + Math.Round(got / 1048576.0, 1) + " MB";
+                        BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 DLSS ") + tag + "…" + pct; Invalidate(); });
+                    }
+                    catch { }
+                });
+                BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在解压 DLSS…"); Invalidate(); });
+                string detail;
+                Updater.InstallDlss(tmp, LarpLauncher.Root, out detail);
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    LarpLauncher.Busy = false;
+                    primaryBusyText = "";
+                    dlssNeedInstall = false;
+                    dlssUpdateAvailable = false;
+                    dlssLatestTag = tag;
+                    if (cfg != null) { cfg.DlssVersion = tag; cfg.Save(); }
+                    updateStatus = L.T("DLSS 已更新到 ") + tag + L.T("，重启游戏生效");
+                    Log(L.T("DLSS 已更新到 ") + tag + "：" + detail);
+                    status = "";
+                    Invalidate();
+                });
+            }
+            catch (Exception ex)
+            {
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    LarpLauncher.Busy = false;
+                    primaryBusyText = "";
+                    updateStatus = L.T("DLSS 安装失败：") + ex.Message;
+                    Invalidate();
+                    Dlg.Info(this, L.T("DLSS 安装失败：") + ex.Message);
+                });
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }    static GraphicsPath Round(Rectangle r, int rad)
     {
         GraphicsPath p = new GraphicsPath();
         int dd = Math.Max(2, rad * 2);
@@ -2482,6 +2695,7 @@ class GtaForm : Form
         bool needConfig = primary && !HasGame;
         bool needInstall = primary && HasGame && !HasLarp;
         bool asUpdate = primary && HasLarp && updateAvailable && !LarpLauncher.Busy;
+        bool dlssAction = primary && HasLarp && !updateAvailable && !LarpLauncher.Busy && (dlssNeedInstall || dlssUpdateAvailable);
         bool busyPrimary = primary && LarpLauncher.Busy && primaryBusyText.Length > 0;
         string label = b.Text;
         if (b.Id == ID_BG) label = L.T("背景") + "：" + BgName();
@@ -2492,13 +2706,14 @@ class GtaForm : Form
             if (needConfig) label = L.T("配置游戏");
             else if (needInstall) label = L.T("安装 Larp");
             else if (asUpdate) label = L.T(L.T("更新到 ")) + latestTag;
+            else if (dlssAction) label = dlssNeedInstall ? L.T("安装 DLSS") : L.T("更新 DLSS");
         }
         Color fill;
         if (primary)
         {
             if (busyPrimary) fill = Color.FromArgb(125, 96, 98, 112);
             else if (needConfig) fill = b.Hover ? Color.FromArgb(120, 170, 255) : Color.FromArgb(70, 130, 235);
-            else if (needInstall || asUpdate) fill = b.Hover ? Color.FromArgb(255, 200, 90) : Color.FromArgb(255, 168, 40);
+            else if (needInstall || asUpdate || dlssAction) fill = b.Hover ? Color.FromArgb(255, 200, 90) : Color.FromArgb(255, 168, 40);
             else fill = b.Hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111);
         }
         else if (topRight) fill = b.Hover ? (danger ? Color.FromArgb(160, 220, 40, 70) : Color.FromArgb(95, 255, 255, 255)) : Color.Transparent;
@@ -2615,6 +2830,7 @@ class GtaForm : Form
                 if (!HasGame) ConfigureGame();
                 else if (!HasLarp) InstallLarp();
                 else if (updateAvailable) StartUpdate();
+                else if (dlssNeedInstall || dlssUpdateAvailable) StartDlssInstall();
                 else StartGame();
                 break;
             case ID_LARP: SelectLarp(); break;
@@ -2810,14 +3026,51 @@ class GtaForm : Form
                 BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在解压安装 Larp…"); Invalidate(); });
                 string installed = Updater.InstallFull(tmp, LarpLauncher.GameDir);
                 try { File.Delete(tmp); } catch { }
+                // 与 Larp 一起安装 DLSS
+                string dlssTagInstalled = "", dlssFail = "";
+                if (!Updater.DlssInstalled(installed))
+                {
+                    string dzip = Path.Combine(Path.GetTempPath(), "streamline-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".zip");
+                    try
+                    {
+                        string packedD = Updater.CheckLatestDlss();
+                        string[] dp = packedD.Split('|');
+                        dlssTagInstalled = dp[0];
+                        BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 DLSS ") + dp[0] + " …"; Invalidate(); });
+                        Updater.DownloadWithProgress(dp[1], dzip, 900000, delegate (long got, long total)
+                        {
+                            try
+                            {
+                                string pct = total > 0 ? " " + (got * 100 / total) + "%" : " " + Math.Round(got / 1048576.0, 1) + " MB";
+                                BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 DLSS ") + dp[0] + "…" + pct; Invalidate(); });
+                            }
+                            catch { }
+                        });
+                        BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在解压 DLSS…"); Invalidate(); });
+                        string ddetail;
+                        Updater.InstallDlss(dzip, installed, out ddetail);
+                        try { File.Delete(dzip); } catch { }
+                    }
+                    catch (Exception exD)
+                    {
+                        try { File.Delete(dzip); } catch { }
+                        dlssFail = exD.Message;
+                    }
+                }
                 BeginInvoke((MethodInvoker)delegate
                 {
                     primaryBusyText = "";
                     LarpLauncher.Root = installed;
                     cfg.LarpDir = installed;
+                    if (dlssTagInstalled.Length > 0 && dlssFail.Length == 0) cfg.DlssVersion = dlssTagInstalled;
                     cfg.Save();
                     LarpLauncher.Busy = false;
-                    Log(L.T("Larp 已安装到: ") + installed);
+                    if (dlssTagInstalled.Length > 0 && dlssFail.Length == 0)
+                        Log(L.T("Larp 已安装到: ") + installed + "  ·  DLSS " + dlssTagInstalled);
+                    else if (dlssFail.Length > 0)
+                        Log(L.T("Larp 已安装到: ") + installed + "  ·  " + L.T("DLSS 安装失败：") + dlssFail);
+                    else
+                        Log(L.T("Larp 已安装到: ") + installed);
                     RefreshUi();
                 });
             }

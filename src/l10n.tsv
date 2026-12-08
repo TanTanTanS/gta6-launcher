@@ -160,3 +160,16 @@ GitHub 发布页	GitHub 發佈頁	GitHub releases	Релизы GitHub	Versions G
 存档位置	存檔位置	Save locations	Расположения сохранений	Emplacements des sauvegardes	セーブの場所
 正在自动搜索存档位置…	正在自動搜尋存檔位置…	Auto-searching for save locations…	Автопоиск расположений сохранений…	Recherche automatique des sauvegardes…	セーブ位置を自動検索中…
 自动发现	自動發現	Auto-discovered	Найдено автоматически	Découvert	自動検出
+安装 DLSS	安裝 DLSS	Install DLSS	Установить DLSS	Installer DLSS	DLSS をインストール
+更新 DLSS	更新 DLSS	Update DLSS	Обновить DLSS	Mettre à jour DLSS	DLSS を更新
+正在获取 DLSS 最新版本…	正在取得 DLSS 最新版本…	Fetching latest DLSS…	Получение последней версии DLSS…	Recherche de la dernière version de DLSS…	最新の DLSS を取得中…
+正在下载 DLSS	正在下載 DLSS	Downloading DLSS	Загрузка DLSS	Téléchargement de DLSS	DLSS をダウンロード中
+正在解压 DLSS…	正在解壓 DLSS…	Extracting DLSS…	Распаковка DLSS…	Extraction de DLSS…	DLSS を解凍中…
+正在安装 DLSS…	正在安裝 DLSS…	Installing DLSS…	Установка DLSS…	Installation de DLSS…	DLSS をインストール中…
+DLSS 已更新到	DLSS 已更新至	DLSS updated to	DLSS обновлён до	DLSS mis à jour vers	DLSS を更新しました
+DLSS 安装失败：	DLSS 安裝失敗：	DLSS install failed:	Ошибка установки DLSS:	Échec de l'installation de DLSS :	DLSS のインストールに失敗:
+游戏正在运行，请先退出游戏再安装 DLSS。	遊戲正在執行，請先退出遊戲再安裝 DLSS。	The game is running. Exit it before installing DLSS.	Игра запущена. Закройте игру перед установкой DLSS.	Le jeu est en cours d'exécution. Quittez-le avant d'installer DLSS.	ゲームが実行中です。終了してから DLSS をインストールしてください。
+DLSS 未安装	未安裝 DLSS	DLSS not installed	DLSS не установлен	DLSS non installé	DLSS 未インストール
+DLSS 已是最新	DLSS 已是最新	DLSS is up to date	DLSS актуален	DLSS est à jour	DLSS は最新です
+DLSS 有更新	DLSS 有更新	DLSS update available	Доступно обновление DLSS	Mise à jour DLSS disponible	DLSS の更新があります
+DLSS 已安装	DLSS 已安裝	DLSS installed	DLSS установлен	DLSS installé	DLSS インストール済み
