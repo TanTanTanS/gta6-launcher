@@ -188,6 +188,8 @@ static class L
         d["自定义"] = new string[] { "自訂", "Custom", "Другой", "Personnalisé", "カスタム" };
         d["存档"] = new string[] { "存檔", "Save", "Сохранение", "Sauvegarde", "セーブ" };
         d["存档位置"] = new string[] { "存檔位置", "Save locations", "Расположения сохранений", "Emplacements des sauvegardes", "セーブの場所" };
+        d["正在自动搜索存档位置…"] = new string[] { "正在自動搜尋存檔位置…", "Auto-searching for save locations…", "Автопоиск расположений сохранений…", "Recherche automatique des sauvegardes…", "セーブ位置を自動検索中…" };
+        d["自动发现"] = new string[] { "自動發現", "Auto-discovered", "Найдено автоматически", "Découvert", "自動検出" };
         return d;
     }
 }

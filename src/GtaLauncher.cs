@@ -1172,6 +1172,7 @@ class SaveManagerForm : Form
     readonly Button btnRescan = new Button(), btnAddDir = new Button(), btnLoad = new Button(), btnExport = new Button(), btnImport = new Button(), btnClose = new Button();
     readonly Label lblInfo = new Label();
     bool dragging; Point dragStart;
+    volatile bool scanning;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool ReleaseCapture();
@@ -1280,6 +1281,7 @@ class SaveManagerForm : Form
         btnClose.Click += delegate { Close(); };
 
         Rescan();
+        StartAutoDiscover();
     }
 
     void AddRoot(string path)
@@ -1299,10 +1301,139 @@ class SaveManagerForm : Form
         if (string.Equals(root, dataRoot, StringComparison.OrdinalIgnoreCase)) return "Larp";
         string low = root.ToLowerInvariant();
         if (low.Contains("darner")) return "Darner";
-        if (low.Contains("vilauncher") || low.Contains("victory")) return "VIctory";
-        return L.T("自定义");
+        if (low.Contains("vilauncher")) return "VIctory";
+        try
+        {
+            string cur = Path.GetDirectoryName(root.TrimEnd('\\'));
+            for (int i = 0; i < 3 && !string.IsNullOrEmpty(cur); i++)
+            {
+                string nm = Path.GetFileName(cur);
+                if (!string.IsNullOrEmpty(nm) && !string.Equals(nm, "data", StringComparison.OrdinalIgnoreCase) && !string.Equals(nm, "saves", StringComparison.OrdinalIgnoreCase))
+                    return nm;
+                cur = Path.GetDirectoryName(cur);
+            }
+        }
+        catch { }
+        return L.T("自动发现");
     }
 
+    void SaveRootsToCfg()
+    {
+        if (cfg == null) return;
+        try
+        {
+            List<string> parts = new List<string>();
+            if (!string.IsNullOrEmpty(cfg.SavePaths))
+                foreach (string s2 in cfg.SavePaths.Split(';'))
+                    if (s2.Trim().Length > 0) parts.Add(s2.Trim());
+            foreach (string r in roots)
+            {
+                if (string.Equals(r, dataRoot, StringComparison.OrdinalIgnoreCase)) continue;
+                bool exists = false;
+                foreach (string p2 in parts) if (string.Equals(p2, r, StringComparison.OrdinalIgnoreCase)) exists = true;
+                if (!exists) parts.Add(r);
+            }
+            cfg.SavePaths = string.Join(";", parts.ToArray());
+            cfg.Save();
+        }
+        catch { }
+    }
+
+    void StartAutoDiscover()
+    {
+        if (scanning) return;
+        scanning = true;
+        try { lblInfo.Text = L.T("正在自动搜索存档位置…"); } catch { }
+        System.Threading.Thread th = new System.Threading.Thread(delegate ()
+        {
+            List<string> found = new List<string>();
+            try
+            {
+                List<string> bases = new List<string>();
+                string lad = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string ad = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                string up = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (lad.Length > 0) bases.Add(lad);
+                if (ad.Length > 0) bases.Add(ad);
+                if (up.Length > 0)
+                {
+                    bases.Add(Path.Combine(up, "Documents"));
+                    bases.Add(Path.Combine(up, "Saved Games"));
+                }
+                try
+                {
+                    foreach (DriveInfo drv in DriveInfo.GetDrives())
+                        if (drv.IsReady && drv.DriveType == DriveType.Fixed) bases.Add(drv.RootDirectory.FullName);
+                }
+                catch { }
+                foreach (string b in bases)
+                {
+                    if (!Directory.Exists(b)) continue;
+                    try { ScanTreeForSaves(b, 4, found); } catch { }
+                    if (found.Count > 40) break;
+                }
+            }
+            catch { }
+            try
+            {
+                BeginInvoke(new Action(delegate
+                {
+                    int added = 0;
+                    foreach (string f in found)
+                    {
+                        int before = roots.Count;
+                        AddRoot(f);
+                        if (roots.Count > before) added++;
+                    }
+                    if (added > 0) SaveRootsToCfg();
+                    scanning = false;
+                    Rescan();
+                }));
+            }
+            catch { scanning = false; }
+        });
+        th.IsBackground = true;
+        th.Start();
+    }
+
+    void ScanTreeForSaves(string baseDir, int maxDepth, List<string> found)
+    {
+        DateTime started = DateTime.Now;
+        int visited = 0;
+        Queue<KeyValuePair<string, int>> q = new Queue<KeyValuePair<string, int>>();
+        q.Enqueue(new KeyValuePair<string, int>(baseDir, 0));
+        string[] skip = new string[] { "Windows", "Program Files", "Program Files (x86)", "$Recycle.Bin", "System Volume Information", "Packages", "Temp", "node_modules", ".git", "cache", "logs", "bench", "mod-catalog" };
+        while (q.Count > 0)
+        {
+            if (visited > 60000 || (DateTime.Now - started).TotalSeconds > 45) break;
+            KeyValuePair<string, int> cur = q.Dequeue();
+            visited++;
+            string[] subs;
+            try { subs = Directory.GetDirectories(cur.Key); } catch { continue; }
+            foreach (string sub in subs)
+            {
+                string name = Path.GetFileName(sub);
+                bool skipIt = false;
+                foreach (string sk in skip) if (string.Equals(name, sk, StringComparison.OrdinalIgnoreCase)) { skipIt = true; break; }
+                if (skipIt) continue;
+                if (string.Equals(name, "7952987A", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        if (Directory.Exists(Path.Combine(sub, "saves")))
+                        {
+                            bool dup = false;
+                            foreach (string f2 in found) if (string.Equals(f2, sub, StringComparison.OrdinalIgnoreCase)) dup = true;
+                            if (!dup) found.Add(sub);
+                        }
+                    }
+                    catch { }
+                    continue;
+                }
+                if (cur.Value + 1 < maxDepth) q.Enqueue(new KeyValuePair<string, int>(sub, cur.Value + 1));
+            }
+        }
+    }
     static string ResolveRoot(string p)
     {
         try
@@ -1410,7 +1541,11 @@ class SaveManagerForm : Form
                 if (Directory.Exists(sv)) { AddItem(MakeItem(sv, root, true)); count++; }
                 if (Directory.Exists(root))
                     foreach (string sub in Directory.GetDirectories(root, "saves.bak*"))
-                    { AddItem(MakeItem(sub, root, false)); count++; }
+                    {
+                        SaveItem it = MakeItem(sub, root, false);
+                        if (it.Files == 0) continue; // 空备份（0 文件）不显示
+                        AddItem(it); count++;
+                    }
             }
         }
         catch { }
