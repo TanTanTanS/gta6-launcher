@@ -2503,7 +2503,7 @@ class GtaForm : Form
         // 标志 + 标题
         if (LarpLauncher.Logo != null)
         {
-            int bx = LarpLauncher.S(40), byy = LarpLauncher.S(82), bs = LarpLauncher.S(84);
+            int bx = LarpLauncher.S(40), byy = LarpLauncher.S(12), bs = LarpLauncher.S(84);
             using (GraphicsPath clip = Round(new Rectangle(bx, byy, bs, bs), LarpLauncher.S(16)))
             {
                 g.SetClip(clip);
@@ -2511,7 +2511,7 @@ class GtaForm : Form
                 g.ResetClip();
             }
         }
-        TextRenderer.DrawText(g, "Grand Theft Auto VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Rectangle(LarpLauncher.S(142), LarpLauncher.S(82), LarpLauncher.S(860), LarpLauncher.S(84)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, "Grand Theft Auto VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Rectangle(LarpLauncher.S(142), LarpLauncher.S(12), LarpLauncher.S(860), LarpLauncher.S(84)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
 
 
         // 未配置提示
