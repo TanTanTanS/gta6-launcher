@@ -1495,16 +1495,15 @@ class BackgroundPickerForm : Form
         BackColor = Color.FromArgb(16, 16, 22);
 
         // 16:9 预览居中，控件紧凑排布
-        int formW = LarpLauncher.S(1160);
-        int previewH = LarpLauncher.S(470);
-        int previewW = (int)(previewH * 16.0 / 9.0);
-        if (previewW > formW - LarpLauncher.S(240)) previewW = formW - LarpLauncher.S(240);
-        thumbW = LarpLauncher.S(66);
-        thumbH = LarpLauncher.S(37);
+        int formW = LarpLauncher.S(1104);
+        int previewW = formW - LarpLauncher.S(24);
+        int previewH = (int)(previewW * 9.0 / 16.0);
         thumbGap = LarpLauncher.S(6);
+        thumbW = (previewW - 11 * thumbGap) / 12;
+        thumbH = thumbW * 9 / 16;
         int stripTotal = 12 * thumbW + 11 * thumbGap;
-        int previewX = (formW - previewW) / 2, previewY = LarpLauncher.S(62);
-        int stripY = previewY + previewH + LarpLauncher.S(16);
+        int previewX = LarpLauncher.S(12), previewY = LarpLauncher.S(62);
+        int stripY = previewY + previewH + LarpLauncher.S(14);
         int by = stripY + thumbH + LarpLauncher.S(24);
         int formH = by + LarpLauncher.S(48) + LarpLauncher.S(22);
         Size = new Size(formW, formH);
@@ -1512,8 +1511,8 @@ class BackgroundPickerForm : Form
 
         previewRect = new Rectangle(previewX, previewY, previewW, previewH);
         stripRect = new Rectangle((formW - stripTotal) / 2, stripY, stripTotal, thumbH);
-        leftRect = new Rectangle(LarpLauncher.S(40), previewY + previewH / 2 - LarpLauncher.S(25), LarpLauncher.S(50), LarpLauncher.S(50));
-        rightRect = new Rectangle(formW - LarpLauncher.S(40) - LarpLauncher.S(50), leftRect.Y, LarpLauncher.S(50), LarpLauncher.S(50));
+        leftRect = new Rectangle(previewX + LarpLauncher.S(14), previewY + previewH / 2 - LarpLauncher.S(25), LarpLauncher.S(50), LarpLauncher.S(50));
+        rightRect = new Rectangle(previewX + previewW - LarpLauncher.S(14) - LarpLauncher.S(50), leftRect.Y, LarpLauncher.S(50), LarpLauncher.S(50));
         applyRect = new Rectangle(formW / 2 - LarpLauncher.S(210), by, LarpLauncher.S(190), LarpLauncher.S(48));
         closeRect = new Rectangle(formW / 2 + LarpLauncher.S(20), by, LarpLauncher.S(190), LarpLauncher.S(48));
 
@@ -1651,9 +1650,9 @@ class BackgroundPickerForm : Form
 
     void DrawArrow(Graphics g, Rectangle r, string ch, bool hover)
     {
-        if (hover) using (SolidBrush hb = new SolidBrush(Color.FromArgb(90, 255, 255, 255))) g.FillEllipse(hb, r);
-        using (Pen p = new Pen(Color.FromArgb(hover ? 255 : 200, 255, 255, 255), 1.6f)) g.DrawEllipse(p, r);
-        TextRenderer.DrawText(g, ch, new Font("Segoe UI", 15f, FontStyle.Bold), r, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        if (hover) using (SolidBrush hb = new SolidBrush(Color.FromArgb(48, 255, 255, 255))) g.FillEllipse(hb, r);
+        Color c = hover ? Color.FromArgb(255, 255, 255) : Color.FromArgb(225, 240, 241, 248);
+        TextRenderer.DrawText(g, ch, new Font("Segoe UI", 18f, FontStyle.Bold), r, c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
     void DrawButton(Graphics g, Rectangle r, string text, bool primary, bool hover)
