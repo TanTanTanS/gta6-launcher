@@ -14,6 +14,8 @@ using System.Windows.Forms;
 static class LarpLauncher
 {
     static readonly string B64_BG = "__B64_BG__";
+    public static List<Image> Bgs = new List<Image>();
+    static readonly string B64_BGS = "__B64_BGS__";
     static readonly string B64_SETTINGS = "__B64_SETTINGS__";
     static readonly string B64_CONTROLS = "__B64_CONTROLS__";
     static readonly string B64_LOGO = "__B64_LOGO__";
@@ -89,6 +91,29 @@ static class LarpLauncher
         Updater.Init();
 
         try { Bg = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_BG))); } catch { }
+        try
+        {
+            byte[] zb = Convert.FromBase64String(B64_BGS);
+            using (MemoryStream zms = new MemoryStream(zb))
+            using (ZipArchive za = new ZipArchive(zms, ZipArchiveMode.Read))
+            {
+                List<ZipArchiveEntry> ent = new List<ZipArchiveEntry>();
+                foreach (ZipArchiveEntry e in za.Entries) ent.Add(e);
+                ent.Sort(delegate (ZipArchiveEntry a, ZipArchiveEntry b) { return string.Compare(a.FullName, b.FullName, StringComparison.OrdinalIgnoreCase); });
+                foreach (ZipArchiveEntry e in ent)
+                {
+                    string nm = e.FullName.ToLowerInvariant();
+                    if (!(nm.EndsWith(".jpg") || nm.EndsWith(".jpeg") || nm.EndsWith(".png"))) continue;
+                    using (Stream s = e.Open())
+                    using (MemoryStream im = new MemoryStream())
+                    {
+                        s.CopyTo(im);
+                        Bgs.Add(Image.FromStream(im));
+                    }
+                }
+            }
+        }
+        catch { }
         try { Logo = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_LOGO))); } catch { }
         HardwareInfo.Load();
         if (cfg.Notice && Dlg.InfoWithCheck(null, L.T("本软件完全免费开源。若你已向第三方付费，请向收款方或平台追讨，必要时报警。谨防上当受骗。"), "Larp Launcher"))
@@ -889,6 +914,7 @@ class LauncherConfig
     public string LarpDir = "";
     public string Lang = "zhCN";
     public bool Notice = true;
+    public string Bg = "auto";
 
     public static string FilePath { get { return Path.Combine(LarpLauncher.ExeDir, "launcher.ini"); } }
 
@@ -908,6 +934,7 @@ class LauncherConfig
                     else if (k == "larp_dir") c.LarpDir = v;
                     else if (k == "lang") c.Lang = v;
                     else if (k == "notice") c.Notice = v != "0";
+                    else if (k == "bg") c.Bg = v;
                 }
         }
         catch { }
@@ -918,7 +945,7 @@ class LauncherConfig
     {
         try
         {
-            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine, new UTF8Encoding(false));
+            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine + "bg=" + Bg + Environment.NewLine, new UTF8Encoding(false));
         }
         catch { }
     }
@@ -1435,9 +1462,227 @@ class SaveManagerForm : Form
         }
     }
 }
+class BackgroundPickerForm : Form
+{
+    readonly List<Image> bgs;
+    readonly Action<int> applyAction;
+    bool autoSel;
+    int selected;              // 0..bgs.Count-1
+    readonly int count;
+    Image[] thumbs;
+    Rectangle previewRect, stripRect, applyRect, closeRect, toggleRect, leftRect, rightRect;
+    int thumbW, thumbH, thumbGap;
+    int hoverThumb = -1;
+    int hoverBtn = 0;
+    bool drag; Point dragStart;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ReleaseCapture();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    public BackgroundPickerForm(List<Image> backgrounds, int current, Action<int> applyCb, int currentIndex)
+    {
+        bgs = backgrounds;
+        applyAction = applyCb;
+        count = Math.Max(1, bgs.Count);
+        autoSel = current < 0;
+        selected = autoSel ? currentIndex : current;
+        if (selected < 0 || selected >= count) selected = 0;
+
+        Text = L.T("背景选择");
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterParent;
+        ShowInTaskbar = false;
+        KeyPreview = true;
+        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        DoubleBuffered = true;
+        BackColor = Color.FromArgb(16, 16, 22);
+
+        int formW = LarpLauncher.S(1104);
+        int previewW = formW - LarpLauncher.S(24);
+        int previewH = (int)(previewW * 9.0 / 16.0);
+        thumbGap = LarpLauncher.S(6);
+        thumbW = (previewW - (count - 1) * thumbGap) / count;
+        thumbH = thumbW * 9 / 16;
+        int stripTotal = count * thumbW + (count - 1) * thumbGap;
+        int previewX = LarpLauncher.S(12), previewY = LarpLauncher.S(62);
+        int stripY = previewY + previewH + LarpLauncher.S(14);
+        int by = stripY + thumbH + LarpLauncher.S(24);
+        int formH = by + LarpLauncher.S(46) + LarpLauncher.S(22);
+        Size = new Size(formW, formH);
+        try { using (GraphicsPath gp = Round(new Rectangle(0, 0, Width, Height), LarpLauncher.S(16))) Region = new Region(gp); } catch { }
+
+        previewRect = new Rectangle(previewX, previewY, previewW, previewH);
+        stripRect = new Rectangle((formW - stripTotal) / 2, stripY, stripTotal, thumbH);
+        leftRect = new Rectangle(previewX + LarpLauncher.S(14), previewY + previewH / 2 - LarpLauncher.S(25), LarpLauncher.S(50), LarpLauncher.S(50));
+        rightRect = new Rectangle(previewX + previewW - LarpLauncher.S(14) - LarpLauncher.S(50), leftRect.Y, LarpLauncher.S(50), LarpLauncher.S(50));
+
+        int btnGap = LarpLauncher.S(18), bw = LarpLauncher.S(170), bh = LarpLauncher.S(46);
+        int totalW = LarpLauncher.S(150) + 2 * bw + 2 * btnGap;
+        int bx = (formW - totalW) / 2;
+        toggleRect = new Rectangle(bx, by, LarpLauncher.S(150), bh); bx += LarpLauncher.S(150) + btnGap;
+        applyRect = new Rectangle(bx, by, bw, bh); bx += bw + btnGap;
+        closeRect = new Rectangle(bx, by, bw, bh);
+
+        thumbs = new Image[count];
+        for (int i = 0; i < count; i++) thumbs[i] = MakeThumb(bgs[i], thumbW * 2, thumbH * 2);
+    }
+
+    static GraphicsPath Round(Rectangle r, int rad)
+    {
+        GraphicsPath p = new GraphicsPath();
+        int dd = Math.Max(2, rad * 2);
+        if (dd > r.Width) dd = r.Width;
+        if (dd > r.Height) dd = r.Height;
+        p.AddArc(r.X, r.Y, dd, dd, 180, 90);
+        p.AddArc(r.Right - dd, r.Y, dd, dd, 270, 90);
+        p.AddArc(r.Right - dd, r.Bottom - dd, dd, dd, 0, 90);
+        p.AddArc(r.X, r.Bottom - dd, dd, dd, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    int ApplyValue() { return autoSel ? -1 : selected; }
+
+    void ApplyAndClose()
+    {
+        if (applyAction != null) applyAction(ApplyValue());
+        Close();
+    }
+
+    Image MakeThumb(Image src, int tw, int th)
+    {
+        Bitmap b = new Bitmap(tw, th);
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            double sc = Math.Max((double)tw / src.Width, (double)th / src.Height);
+            int iw = (int)(src.Width * sc), ih = (int)(src.Height * sc);
+            g.DrawImage(src, (tw - iw) / 2, (th - ih) / 2, iw, ih);
+        }
+        return b;
+    }
+
+    Rectangle ThumbRect(int i)
+    {
+        return new Rectangle(stripRect.X + i * (thumbW + thumbGap), stripRect.Y, thumbW, thumbH);
+    }
+
+    void DrawImageFit(Graphics g, Image img, Rectangle area)
+    {
+        double sc = Math.Min((double)area.Width / img.Width, (double)area.Height / img.Height);
+        int iw = Math.Max(1, (int)(img.Width * sc)), ih = Math.Max(1, (int)(img.Height * sc));
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        g.DrawImage(img, area.X + (area.Width - iw) / 2, area.Y + (area.Height - ih) / 2, iw, ih);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        Graphics g = e.Graphics;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        using (SolidBrush bg = new SolidBrush(BackColor)) g.FillRectangle(bg, ClientRectangle);
+        using (Pen border = new Pen(Color.FromArgb(80, 255, 255, 255), 1f)) g.DrawPath(border, Round(new Rectangle(0, 0, Width - 1, Height - 1), LarpLauncher.S(16)));
+
+        TextRenderer.DrawText(g, L.T("背景选择"), new Font("Microsoft YaHei UI", 15f, FontStyle.Bold), new Rectangle(LarpLauncher.S(30), LarpLauncher.S(14), LarpLauncher.S(400), LarpLauncher.S(36)), Color.FromArgb(255, 45, 111), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        string hint = "◀ ▶ 切换   Enter 应用";
+        TextRenderer.DrawText(g, hint, new Font("Microsoft YaHei UI", 8.5f), new Rectangle(Width - LarpLauncher.S(30) - LarpLauncher.S(320), LarpLauncher.S(18), LarpLauncher.S(320), LarpLauncher.S(28)), Color.FromArgb(165, 190, 196, 210), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+
+        DrawImageFit(g, bgs[selected], previewRect);
+
+        DrawArrow(g, leftRect, "◀", hoverBtn == 1);
+        DrawArrow(g, rightRect, "▶", hoverBtn == 2);
+
+        for (int i = 0; i < count; i++)
+        {
+            Rectangle tr = ThumbRect(i);
+            bool sel = !autoSel && i == selected;
+            bool hov = i == hoverThumb;
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.DrawImage(thumbs[i], tr);
+            if (sel) using (Pen sp = new Pen(Color.FromArgb(255, 45, 111), LarpLauncher.S(2))) g.DrawRectangle(sp, tr.X, tr.Y, tr.Width - 1, tr.Height - 1);
+            else using (Pen sp = new Pen(Color.FromArgb(hov ? 170 : 70, 255, 255, 255), 1f)) g.DrawRectangle(sp, tr.X, tr.Y, tr.Width - 1, tr.Height - 1);
+        }
+
+        DrawButton(g, toggleRect, L.T("轮播"), autoSel, hoverBtn == 5, true);
+        DrawButton(g, applyRect, L.T("应用"), true, hoverBtn == 3, false);
+        DrawButton(g, closeRect, L.T("关闭"), false, hoverBtn == 4, false);
+    }
+
+    void DrawArrow(Graphics g, Rectangle r, string ch, bool hover)
+    {
+        if (hover) using (SolidBrush hb = new SolidBrush(Color.FromArgb(48, 255, 255, 255))) g.FillEllipse(hb, r);
+        Color c = hover ? Color.FromArgb(255, 255, 255) : Color.FromArgb(225, 240, 241, 248);
+        TextRenderer.DrawText(g, ch, new Font("Segoe UI", 18f, FontStyle.Bold), r, c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+
+    void DrawButton(Graphics g, Rectangle r, string text, bool primary, bool hover, bool toggleStyle)
+    {
+        using (GraphicsPath gp = Round(r, LarpLauncher.S(13)))
+        {
+            Color fill;
+            if (toggleStyle && !primary) fill = hover ? Color.FromArgb(52, 52, 66) : Color.FromArgb(34, 34, 46);
+            else fill = primary ? (hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111)) : (hover ? Color.FromArgb(52, 52, 66) : Color.FromArgb(34, 34, 46));
+            using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, gp);
+            if (!primary) using (Pen p = new Pen(Color.FromArgb(85, 255, 255, 255), 1f)) g.DrawPath(p, gp);
+        }
+        TextRenderer.DrawText(g, text, new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold), r, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (drag)
+        {
+            Point cp = Cursor.Position;
+            Location = new Point(Location.X + cp.X - dragStart.X, Location.Y + cp.Y - dragStart.Y);
+            dragStart = cp;
+            return;
+        }
+        int oldThumb = hoverThumb, oldBtn = hoverBtn;
+        hoverThumb = -1;
+        for (int i = 0; i < count; i++) if (ThumbRect(i).Contains(e.Location)) { hoverThumb = i; break; }
+        hoverBtn = leftRect.Contains(e.Location) ? 1 : rightRect.Contains(e.Location) ? 2 : applyRect.Contains(e.Location) ? 3 : closeRect.Contains(e.Location) ? 4 : (toggleRect.Contains(e.Location) ? 5 : 0);
+        if (oldThumb != hoverThumb || oldBtn != hoverBtn) Invalidate();
+        Cursor = (hoverThumb >= 0 || hoverBtn > 0) ? Cursors.Hand : Cursors.Default;
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) return;
+        if (closeRect.Contains(e.Location)) { Close(); return; }
+        if (applyRect.Contains(e.Location)) { ApplyAndClose(); return; }
+        if (toggleRect.Contains(e.Location)) { autoSel = true; Invalidate(); return; }
+        if (leftRect.Contains(e.Location)) { autoSel = false; selected = (selected + count - 1) % count; Invalidate(); return; }
+        if (rightRect.Contains(e.Location)) { autoSel = false; selected = (selected + 1) % count; Invalidate(); return; }
+        for (int i = 0; i < count; i++) if (ThumbRect(i).Contains(e.Location)) { autoSel = false; selected = i; Invalidate(); return; }
+        drag = true; dragStart = Cursor.Position;
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); drag = false; }
+
+    protected override void OnDoubleClick(EventArgs e)
+    {
+        base.OnDoubleClick(e);
+        Point cp = PointToClient(Cursor.Position);
+        if (previewRect.Contains(cp)) ApplyAndClose();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode == Keys.Escape) Close();
+        else if (e.KeyCode == Keys.Left) { autoSel = false; selected = (selected + count - 1) % count; Invalidate(); }
+        else if (e.KeyCode == Keys.Right) { autoSel = false; selected = (selected + 1) % count; Invalidate(); }
+        else if (e.KeyCode == Keys.Enter) ApplyAndClose();
+    }
+}
 class GtaForm : Form
 {
-    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17;
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18;
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
@@ -1454,6 +1699,9 @@ class GtaForm : Form
     bool updateAvailable;
     string updateStatus = "正在检查更新…";
     string primaryBusyText = "";
+    bool bgAuto = true;
+    int bgIndex;
+    System.Windows.Forms.Timer bgTimer;
     Rectangle drawerRect, logRect;
     LauncherConfig cfg;
 
@@ -1542,6 +1790,24 @@ class GtaForm : Form
     public GtaForm(LauncherConfig launcherCfg)
     {
         cfg = launcherCfg;
+        if (!string.IsNullOrEmpty(cfg.Bg) && cfg.Bg != "auto")
+        {
+            int bi;
+            if (int.TryParse(cfg.Bg, out bi)) { bgAuto = false; bgIndex = Math.Max(0, bi); }
+        }
+        if (LarpLauncher.Bgs.Count > 1)
+        {
+            if (bgAuto) { try { bgIndex = new Random().Next(LarpLauncher.Bgs.Count); } catch { } }
+            bgTimer = new System.Windows.Forms.Timer();
+            bgTimer.Interval = 12000;
+            bgTimer.Tick += delegate
+            {
+                if (!bgAuto || LarpLauncher.Bgs.Count < 2) return;
+                bgIndex = (bgIndex + 1) % LarpLauncher.Bgs.Count;
+                Invalidate();
+            };
+            bgTimer.Start();
+        }
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
@@ -1577,6 +1843,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "获取游戏本体", Id = ID_GAMELINK, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "存档管理", Id = ID_SAVES, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(530), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "GitHub 发布页", Id = ID_GITHUB, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(530), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "背景", Id = ID_BG, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120), LarpLauncher.S(26), LarpLauncher.S(88), LarpLauncher.S(36)), Text = "收起", Id = ID_SHEET, Drawer = true });
 
         logBox.Multiline = true;
@@ -1765,12 +2032,13 @@ class GtaForm : Form
         int W = ClientSize.Width, H = ClientSize.Height;
         g.Clear(Color.FromArgb(10, 10, 14));
 
-        if (LarpLauncher.Bg != null)
+        Image bgImg = CurrentBg();
+        if (bgImg != null)
         {
-            double sc = Math.Max((double)W / LarpLauncher.Bg.Width, (double)H / LarpLauncher.Bg.Height);
-            int iw = (int)(LarpLauncher.Bg.Width * sc), ih = (int)(LarpLauncher.Bg.Height * sc);
+            double sc = Math.Max((double)W / bgImg.Width, (double)H / bgImg.Height);
+            int iw = (int)(bgImg.Width * sc), ih = (int)(bgImg.Height * sc);
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.DrawImage(LarpLauncher.Bg, (W - iw) / 2, (H - ih) / 2, iw, ih);
+            g.DrawImage(bgImg, (W - iw) / 2, (H - ih) / 2, iw, ih);
         }
         using (LinearGradientBrush br = new LinearGradientBrush(new Rectangle(0, 0, Math.Max(2, W), Math.Max(2, H)),
             Color.FromArgb(225, 6, 6, 11), Color.FromArgb(0, 6, 6, 11), LinearGradientMode.Horizontal))
@@ -1950,6 +2218,39 @@ class GtaForm : Form
         RefreshUi();
         Invalidate();
     }
+    Image CurrentBg()
+    {
+        if (LarpLauncher.Bgs.Count == 0) return LarpLauncher.Bg;
+        if (bgIndex < 0 || bgIndex >= LarpLauncher.Bgs.Count) bgIndex = 0;
+        return LarpLauncher.Bgs[bgIndex];
+    }
+
+    string BgName()
+    {
+        if (LarpLauncher.Bgs.Count == 0 || bgAuto) return L.T("轮播");
+        return L.T("背景") + " " + (bgIndex + 1);
+    }
+
+    void SetBg(int idx)
+    {
+        if (idx < 0 || LarpLauncher.Bgs.Count == 0) { bgAuto = true; bgIndex = 0; }
+        else { bgAuto = false; bgIndex = Math.Max(0, Math.Min(idx, LarpLauncher.Bgs.Count - 1)); }
+        if (cfg != null) { cfg.Bg = bgAuto ? "auto" : bgIndex.ToString(); cfg.Save(); }
+        Invalidate();
+    }
+
+    void CycleBg()
+    {
+        if (LarpLauncher.Bgs.Count == 0) return;
+        if (bgAuto) { bgAuto = false; bgIndex = 0; }
+        else
+        {
+            bgIndex++;
+            if (bgIndex >= LarpLauncher.Bgs.Count) { bgAuto = true; bgIndex = 0; }
+        }
+        if (cfg != null) { cfg.Bg = bgAuto ? "auto" : bgIndex.ToString(); cfg.Save(); }
+        Invalidate();
+    }
     void PaintButton(Graphics g, Btn b)
     {
         if (b.Id == ID_RECHECK && !HasLarp) return;
@@ -1963,6 +2264,7 @@ class GtaForm : Form
         bool asUpdate = primary && HasLarp && updateAvailable && !LarpLauncher.Busy;
         bool busyPrimary = primary && LarpLauncher.Busy && primaryBusyText.Length > 0;
         string label = b.Text;
+        if (b.Id == ID_BG) label = L.T("背景") + "：" + BgName();
         if (busyPrimary) label = L.T(primaryBusyText);
 
         if (primary)
@@ -2107,6 +2409,10 @@ class GtaForm : Form
             case ID_GAMELINK: OpenGameLink(); break;
             case ID_GITHUB:
                 try { Process.Start(new ProcessStartInfo("https://github.com/TanTanTanS/larp-launcher/releases/latest") { UseShellExecute = true }); } catch { }
+                break;
+            case ID_BG:
+                using (BackgroundPickerForm pf = new BackgroundPickerForm(LarpLauncher.Bgs, bgAuto ? -1 : bgIndex, SetBg, bgIndex)) pf.ShowDialog(this);
+                Invalidate();
                 break;
             case ID_SAVES:
                 if (!HasLarp) { Dlg.Info(this, L.T("尚未安装 Larp —— 点「安装 Larp」联网安装")); break; }
