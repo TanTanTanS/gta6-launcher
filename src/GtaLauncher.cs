@@ -1493,19 +1493,29 @@ class BackgroundPickerForm : Form
         ShowInTaskbar = false;
         KeyPreview = true;
         BackColor = Color.FromArgb(16, 16, 22);
-        Size = new Size(LarpLauncher.S(1200), LarpLauncher.S(800));
+
+        // 16:9 预览居中，控件紧凑排布
+        int formW = LarpLauncher.S(1160);
+        int previewH = LarpLauncher.S(470);
+        int previewW = (int)(previewH * 16.0 / 9.0);
+        if (previewW > formW - LarpLauncher.S(240)) previewW = formW - LarpLauncher.S(240);
+        thumbW = LarpLauncher.S(66);
+        thumbH = LarpLauncher.S(37);
+        thumbGap = LarpLauncher.S(6);
+        int stripTotal = 12 * thumbW + 11 * thumbGap;
+        int previewX = (formW - previewW) / 2, previewY = LarpLauncher.S(62);
+        int stripY = previewY + previewH + LarpLauncher.S(16);
+        int by = stripY + thumbH + LarpLauncher.S(24);
+        int formH = by + LarpLauncher.S(48) + LarpLauncher.S(22);
+        Size = new Size(formW, formH);
         try { using (GraphicsPath gp = Round(new Rectangle(0, 0, Width, Height), LarpLauncher.S(16))) Region = new Region(gp); } catch { }
 
-        thumbW = LarpLauncher.S(88);
-        thumbH = LarpLauncher.S(50);
-        thumbGap = LarpLauncher.S(5);
-        previewRect = new Rectangle(LarpLauncher.S(28), LarpLauncher.S(64), Width - LarpLauncher.S(56), LarpLauncher.S(452));
-        stripRect = new Rectangle(LarpLauncher.S(28), LarpLauncher.S(536), Width - LarpLauncher.S(56), LarpLauncher.S(100));
-        leftRect = new Rectangle(LarpLauncher.S(40), previewRect.Y + previewRect.Height / 2 - LarpLauncher.S(28), LarpLauncher.S(56), LarpLauncher.S(56));
-        rightRect = new Rectangle(Width - LarpLauncher.S(40) - LarpLauncher.S(56), leftRect.Y, LarpLauncher.S(56), LarpLauncher.S(56));
-        int by = Height - LarpLauncher.S(96);
-        applyRect = new Rectangle(Width / 2 - LarpLauncher.S(220), by, LarpLauncher.S(200), LarpLauncher.S(52));
-        closeRect = new Rectangle(Width / 2 + LarpLauncher.S(20), by, LarpLauncher.S(200), LarpLauncher.S(52));
+        previewRect = new Rectangle(previewX, previewY, previewW, previewH);
+        stripRect = new Rectangle((formW - stripTotal) / 2, stripY, stripTotal, thumbH);
+        leftRect = new Rectangle(LarpLauncher.S(40), previewY + previewH / 2 - LarpLauncher.S(25), LarpLauncher.S(50), LarpLauncher.S(50));
+        rightRect = new Rectangle(formW - LarpLauncher.S(40) - LarpLauncher.S(50), leftRect.Y, LarpLauncher.S(50), LarpLauncher.S(50));
+        applyRect = new Rectangle(formW / 2 - LarpLauncher.S(210), by, LarpLauncher.S(190), LarpLauncher.S(48));
+        closeRect = new Rectangle(formW / 2 + LarpLauncher.S(20), by, LarpLauncher.S(190), LarpLauncher.S(48));
 
         thumbs = new Image[count];
         thumbs[0] = MakeAutoThumb(thumbW * 2, thumbH * 2);
@@ -1594,16 +1604,21 @@ class BackgroundPickerForm : Form
         using (SolidBrush bg = new SolidBrush(BackColor)) g.FillRectangle(bg, ClientRectangle);
         using (Pen border = new Pen(Color.FromArgb(80, 255, 255, 255), 1f)) g.DrawPath(border, Round(new Rectangle(0, 0, Width - 1, Height - 1), LarpLauncher.S(16)));
 
-        TextRenderer.DrawText(g, L.T("背景选择"), new Font("Microsoft YaHei UI", 15f, FontStyle.Bold), new Rectangle(LarpLauncher.S(28), LarpLauncher.S(16), LarpLauncher.S(600), LarpLauncher.S(38)), Color.FromArgb(255, 45, 111), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-        string hint = L.T("轮播") + " / " + L.T("背景") + "    ◀ ▶ 切换   Enter 应用";
-        TextRenderer.DrawText(g, hint, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(28), LarpLauncher.S(50), Width - LarpLauncher.S(56), LarpLauncher.S(20)), Color.FromArgb(170, 195, 200, 214), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, L.T("背景选择"), new Font("Microsoft YaHei UI", 15f, FontStyle.Bold), new Rectangle(LarpLauncher.S(30), LarpLauncher.S(14), LarpLauncher.S(400), LarpLauncher.S(36)), Color.FromArgb(255, 45, 111), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        string hint = "◀ ▶ 切换   Enter 应用";
+        TextRenderer.DrawText(g, hint, new Font("Microsoft YaHei UI", 8.5f), new Rectangle(Width - LarpLauncher.S(30) - LarpLauncher.S(320), LarpLauncher.S(18), LarpLauncher.S(320), LarpLauncher.S(28)), Color.FromArgb(165, 190, 196, 210), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
 
         // 大预览
-        using (SolidBrush pb = new SolidBrush(Color.FromArgb(8, 8, 12))) g.FillRectangle(pb, previewRect);
-        if (selected == 0) DrawImageFit(g, thumbs[0], previewRect);
-        else if (selected - 1 < bgs.Count) DrawImageFit(g, bgs[selected - 1], previewRect);
-        else DrawImageFit(g, thumbs[0], previewRect);
-        using (Pen pp = new Pen(Color.FromArgb(55, 255, 255, 255), 1f)) g.DrawRectangle(pp, previewRect);
+        using (GraphicsPath pv = Round(previewRect, LarpLauncher.S(10)))
+        {
+            g.SetClip(pv);
+            using (SolidBrush pb = new SolidBrush(Color.FromArgb(8, 8, 12))) g.FillRectangle(pb, previewRect);
+            if (selected == 0) DrawImageFit(g, thumbs[0], previewRect);
+            else if (selected - 1 < bgs.Count) DrawImageFit(g, bgs[selected - 1], previewRect);
+            else DrawImageFit(g, thumbs[0], previewRect);
+            g.ResetClip();
+            using (Pen pp = new Pen(Color.FromArgb(70, 255, 255, 255), 1f)) g.DrawPath(pp, pv);
+        }
         string pos = (selected + 1) + " / " + count;
         TextRenderer.DrawText(g, pos, new Font("Microsoft YaHei UI", 9f), new Rectangle(previewRect.Right - LarpLauncher.S(90), previewRect.Bottom - LarpLauncher.S(28), LarpLauncher.S(78), LarpLauncher.S(22)), Color.FromArgb(190, 220, 224, 232), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
 
@@ -1617,11 +1632,16 @@ class BackgroundPickerForm : Form
             Rectangle tr = ThumbRect(i);
             bool sel = i == selected;
             bool hov = i == hoverThumb;
-            using (SolidBrush tb = new SolidBrush(Color.FromArgb(24, 24, 32))) g.FillRectangle(tb, tr);
-            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-            g.DrawImage(thumbs[i], tr);
-            if (sel) using (Pen sp = new Pen(Color.FromArgb(255, 45, 111), LarpLauncher.S(2))) g.DrawRectangle(sp, tr.X, tr.Y, tr.Width - 1, tr.Height - 1);
-            else using (Pen sp = new Pen(Color.FromArgb(hov ? 170 : 70, 255, 255, 255), 1f)) g.DrawRectangle(sp, tr.X, tr.Y, tr.Width - 1, tr.Height - 1);
+            using (GraphicsPath tp = Round(tr, LarpLauncher.S(6)))
+            {
+                g.SetClip(tp);
+                using (SolidBrush tb = new SolidBrush(Color.FromArgb(24, 24, 32))) g.FillRectangle(tb, tr);
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawImage(thumbs[i], tr);
+                g.ResetClip();
+                if (sel) using (Pen sp = new Pen(Color.FromArgb(255, 45, 111), LarpLauncher.S(2))) g.DrawPath(sp, tp);
+                else using (Pen sp = new Pen(Color.FromArgb(hov ? 170 : 70, 255, 255, 255), 1f)) g.DrawPath(sp, tp);
+            }
         }
 
         // 按钮
