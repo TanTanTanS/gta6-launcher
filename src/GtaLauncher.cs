@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.92.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.92.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.93.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.93.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.92";
+    public const string LauncherVersion = "1.4.93";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -3249,6 +3249,7 @@ class GtaForm : Form
     }
     void PaintLang(Graphics g)
     {
+        if (langRect.Width <= 0 || langRect.Height <= 0) return;
         bool hover = langRect.Contains(PointToClient(Cursor.Position));
         Color fill = hover ? Color.FromArgb(235, 40, 40, 54) : Color.FromArgb(215, 30, 30, 40);
         FillRound(g, langRect, LarpLauncher.S(12), fill);
@@ -3674,6 +3675,7 @@ class GtaForm : Form
         if (rb != null) { int rbw = Math.Max(ctrlW, TextRenderer.MeasureText(rb.Text, new Font("Microsoft YaHei UI", 10f)).Width + LarpLauncher.S(30)); rb.Rect = (drawerMode == 1 && rollbackAvailable) ? new Rectangle(listRight - rbw, rowTop - scrollOffset + rowH * 13 + (rowH - ctrlH) / 2, rbw, ctrlH) : new Rectangle(0, 0, 0, 0); }
         langRect = drawerMode == 1 ? new Rectangle(listRight - LarpLauncher.S(200), rowTop - scrollOffset + rowH * 0 + (rowH - LarpLauncher.S(36)) / 2, LarpLauncher.S(200), LarpLauncher.S(36)) : new Rectangle(0, 0, 0, 0);
         langListRect = new Rectangle(langRect.X, langRect.Bottom + LarpLauncher.S(6), langRect.Width, langItemH * 6);
+        if (langRect.Y < RowTop) { langRect = Rectangle.Empty; langListRect = Rectangle.Empty; langOpen = false; }
     }
 
     Rectangle ScrollTrack()
