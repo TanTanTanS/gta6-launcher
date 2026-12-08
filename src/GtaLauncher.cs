@@ -2125,7 +2125,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(closeX, wy, winW, wh), Text = "✕", Id = ID_CLOSE });
         buttons.Add(new Btn { Rect = new Rectangle(minX, wy, winW, wh), Text = "—", Id = ID_MIN });
         // 第二行右侧：只保留「设置」标签
-        int tabY = LarpLauncher.S(32), tabH = LarpLauncher.S(44), tabW = LarpLauncher.S(96);
+        int tabY = LarpLauncher.S(56), tabH = LarpLauncher.S(44), tabW = LarpLauncher.S(96);
         int setX = W - LarpLauncher.S(188);
         buttons.Add(new Btn { Rect = new Rectangle(setX, tabY, tabW, tabH), Text = "设置", Id = ID_DRAWER });
 
@@ -2503,7 +2503,7 @@ class GtaForm : Form
         // 标志 + 标题
         if (LarpLauncher.Logo != null)
         {
-            int bx = LarpLauncher.S(40), byy = LarpLauncher.S(12), bs = LarpLauncher.S(84);
+            int bx = LarpLauncher.S(40), byy = LarpLauncher.S(36), bs = LarpLauncher.S(84);
             using (GraphicsPath clip = Round(new Rectangle(bx, byy, bs, bs), LarpLauncher.S(16)))
             {
                 g.SetClip(clip);
@@ -2511,7 +2511,7 @@ class GtaForm : Form
                 g.ResetClip();
             }
         }
-        TextRenderer.DrawText(g, "Grand Theft Auto VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Rectangle(LarpLauncher.S(142), LarpLauncher.S(12), LarpLauncher.S(860), LarpLauncher.S(84)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, "Grand Theft Auto VI", new Font("Microsoft YaHei UI", 27f, FontStyle.Bold), new Rectangle(LarpLauncher.S(142), LarpLauncher.S(36), LarpLauncher.S(860), LarpLauncher.S(84)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
 
 
         // 未配置提示
