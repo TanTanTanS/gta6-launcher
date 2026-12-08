@@ -11,6 +11,9 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyVersion("1.4.4.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.4.0")]
+
 static class LarpLauncher
 {
     static readonly string B64_BG = "__B64_BG__";
@@ -26,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.1";
+    public const string LauncherVersion = "1.4.4";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -587,19 +590,24 @@ class Updater
     public static string CheckLatestLauncher()
     {
         string used;
-        string json = TryGet("https://api.github.com/repos/TanTanTanS/larp-launcher/releases/latest", 12000, out used);
+        // nocache：避免代理镜像返回旧的 release 信息
+        string cacheBust = "?x=" + DateTime.UtcNow.Ticks;
+        string json = TryGet("https://api.github.com/repos/TanTanTanS/larp-launcher/releases/latest" + cacheBust, 12000, out used);
         if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。"));
         Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
         if (!tag.Success) throw new Exception(L.T("GitHub 返回内容无法解析（可能被代理改写）。"));
-        string url = "";
+        string tagName = tag.Groups[1].Value;
+        string url = "", fallbackUrl = "";
         foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
         {
             string u = m.Groups[1].Value;
             string fn = u.Substring(u.LastIndexOf('/') + 1);
             if (!fn.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
-            url = u; break;
+            if (fallbackUrl.Length == 0) fallbackUrl = u;
+            if (u.IndexOf(tagName, StringComparison.OrdinalIgnoreCase) >= 0) { url = u; break; }
         }
-        return tag.Groups[1].Value + "|" + url;
+        if (url.Length == 0) url = fallbackUrl;
+        return tagName + "|" + url;
     }
     static string HttpGet(string url, int timeoutMs)
     {
@@ -2136,7 +2144,6 @@ class GtaForm : Form
 
         // 主界面：左下角开始游戏
         buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(106), LarpLauncher.S(336), LarpLauncher.S(70)), Text = "开始游戏", Id = ID_PLAY });
-        buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(404), H - LarpLauncher.S(89), LarpLauncher.S(36), LarpLauncher.S(36)), Text = "↻", Id = ID_RECHECK });
         // 右上角：设置 / 最小化 / 关闭
         // 第一行：窗口按钮（右上角，间距拉开）
         int wy = LarpLauncher.S(8), wh = LarpLauncher.S(24), topGap = LarpLauncher.S(14), topRight = LarpLauncher.S(14);
@@ -2163,7 +2170,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "存档管理", Id = ID_SAVES, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(530), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "GitHub 发布页", Id = ID_GITHUB, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(530), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "背景", Id = ID_BG, Drawer = true });
-        buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120) - LarpLauncher.S(174), LarpLauncher.S(26), LarpLauncher.S(160), LarpLauncher.S(36)), Text = "更新启动器", Id = ID_LAUNCHER_UPDATE, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120) - LarpLauncher.S(58), LarpLauncher.S(26), LarpLauncher.S(46), LarpLauncher.S(36)), Text = "↻", Id = ID_LAUNCHER_UPDATE, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120), LarpLauncher.S(26), LarpLauncher.S(88), LarpLauncher.S(36)), Text = "收起", Id = ID_SHEET, Drawer = true });
 
         logBox.Multiline = true;
@@ -2506,7 +2513,17 @@ class GtaForm : Form
                     }
                     catch { }
                 });
-                if (!File.Exists(tmp) || new FileInfo(tmp).Length < 1048576) throw new Exception(L.T("下载文件不完整。"));
+                if (!File.Exists(tmp) || new FileInfo(tmp).Length < 3000000) throw new Exception(L.T("下载文件不完整。"));
+                // 校验下载到的启动器版本（防止代理缓存返回旧文件）
+                Version newVer = null, curVer = Version.Parse(LarpLauncher.LauncherVersion);
+                try
+                {
+                    string fv = FileVersionInfo.GetVersionInfo(tmp).FileVersion;
+                    if (!string.IsNullOrEmpty(fv)) Version.TryParse(fv.Split(' ')[0], out newVer);
+                }
+                catch { }
+                if (newVer == null || newVer <= curVer)
+                    throw new Exception(L.T("下载到的启动器版本不正确（可能是代理缓存旧文件），已取消替换。必要时请到 Releases 手动下载。"));
                 string exe = Application.ExecutablePath;
                 string exeName = Path.GetFileName(exe);
                 string bat = Path.Combine(Path.GetTempPath(), "larp-launcher-swap-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".bat");
@@ -2807,13 +2824,24 @@ class GtaForm : Form
         bool needConfig = primary && !HasGame;
         bool needInstall = primary && HasGame && !HasLarp;
         bool asUpdate = primary && HasLarp && updateAvailable && !LarpLauncher.Busy;
-        bool launcherAction = primary && HasLarp && launcherUpdateAvailable && !updateAvailable && !LarpLauncher.Busy;
-        bool dlssAction = primary && HasLarp && !updateAvailable && !launcherAction && !LarpLauncher.Busy && (dlssNeedInstall || dlssUpdateAvailable);
+        bool dlssAction = primary && HasLarp && !updateAvailable && !LarpLauncher.Busy && (dlssNeedInstall || dlssUpdateAvailable);
         bool busyPrimary = primary && LarpLauncher.Busy && primaryBusyText.Length > 0;
         string label = b.Text;
         if (b.Id == ID_BG) label = L.T("背景") + "：" + BgName();
         if (busyPrimary) label = L.T(primaryBusyText);
 
+        if (b.Id == ID_LAUNCHER_UPDATE)
+        {
+            if (b.Hover) { using (SolidBrush hb = new SolidBrush(Color.FromArgb(45, 255, 255, 255))) g.FillEllipse(hb, r); }
+            if (launcherUpdateAvailable || b.Hover)
+            {
+                Color ring = launcherUpdateAvailable ? Color.FromArgb(235, 255, 168, 40) : Color.FromArgb(130, 255, 255, 255);
+                using (Pen p = new Pen(ring, Math.Max(1f, (float)LarpLauncher.S(1)))) g.DrawEllipse(p, r);
+            }
+            using (Font f2 = new Font("Segoe UI Symbol", 12f))
+                TextRenderer.DrawText(g, "↻", f2, r, launcherUpdateAvailable ? Color.FromArgb(255, 190, 70) : Color.FromArgb(235, 240, 242, 250), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            return;
+        }
         if (b.Id == ID_ABOUT)
         {
             Rectangle orb = new Rectangle(r.X, r.Y + (r.Height - LarpLauncher.S(30)) / 2, LarpLauncher.S(30), LarpLauncher.S(30));
@@ -2844,7 +2872,6 @@ class GtaForm : Form
             if (needConfig) label = L.T("配置游戏");
             else if (needInstall) label = L.T("安装 Larp");
             else if (asUpdate) label = L.T(L.T("更新到 ")) + latestTag;
-            else if (launcherAction) label = L.T("更新启动器");
             else if (dlssAction) label = dlssNeedInstall ? L.T("安装 DLSS") : L.T("更新 DLSS");
         }
         Color fill;
@@ -2852,13 +2879,12 @@ class GtaForm : Form
         {
             if (busyPrimary) fill = Color.FromArgb(125, 96, 98, 112);
             else if (needConfig) fill = b.Hover ? Color.FromArgb(120, 170, 255) : Color.FromArgb(70, 130, 235);
-            else if (needInstall || asUpdate || dlssAction || launcherAction) fill = b.Hover ? Color.FromArgb(255, 200, 90) : Color.FromArgb(255, 168, 40);
+            else if (needInstall || asUpdate || dlssAction) fill = b.Hover ? Color.FromArgb(255, 200, 90) : Color.FromArgb(255, 168, 40);
             else fill = b.Hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111);
         }
         else if (topRight) fill = b.Hover ? (danger ? Color.FromArgb(160, 220, 40, 70) : Color.FromArgb(95, 255, 255, 255)) : Color.Transparent;
         else if (b.Id == ID_RECHECK) fill = Color.Transparent;
         else fill = b.Hover ? Color.FromArgb(250, 255, 45, 111) : Color.FromArgb(230, 54, 54, 72);
-        if (b.Id == ID_LAUNCHER_UPDATE && launcherUpdateAvailable) fill = b.Hover ? Color.FromArgb(255, 200, 90) : Color.FromArgb(255, 168, 40);
         if (fill.A > 0) FillRound(g, r, rad, fill);
         if (!primary && !topRight && fill.A > 0) StrokeRound(g, r, rad, Color.FromArgb(70, 255, 255, 255));
         if (b.Id == ID_RECHECK)
@@ -2970,7 +2996,6 @@ class GtaForm : Form
                 if (!HasGame) ConfigureGame();
                 else if (!HasLarp) InstallLarp();
                 else if (updateAvailable) StartUpdate();
-                else if (launcherUpdateAvailable) StartLauncherUpdate();
                 else if (dlssNeedInstall || dlssUpdateAvailable) StartDlssInstall();
                 else StartGame();
                 break;
@@ -2984,7 +3009,7 @@ class GtaForm : Form
             case ID_HOME: drawerOpen = false; logBox.Visible = false; langOpen = false; Invalidate(); break;
             case ID_LAUNCHER_UPDATE:
                 if (launcherUpdateAvailable) StartLauncherUpdate();
-                else { try { Process.Start(new ProcessStartInfo("https://github.com/TanTanTanS/larp-launcher/releases/latest") { UseShellExecute = true }); } catch { } }
+                else Recheck();
                 break;
             case ID_SHEET: drawerOpen = false; logBox.Visible = false; Invalidate(); break;
             case ID_DRAWER: drawerOpen = !drawerOpen; if (!drawerOpen) { logBox.Visible = false; langOpen = false; } Invalidate(); break;
