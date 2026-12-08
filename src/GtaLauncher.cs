@@ -91,7 +91,11 @@ static class LarpLauncher
         try { Bg = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_BG))); } catch { }
         try { Logo = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_LOGO))); } catch { }
         HardwareInfo.Load();
-        Dlg.Info(null, L.T("本软件完全免费开源。若你已向第三方付费，请向收款方或平台追讨，必要时报警。谨防上当受骗。"), "Larp Launcher");
+        if (cfg.Notice && Dlg.InfoWithCheck(null, L.T("本软件完全免费开源。若你已向第三方付费，请向收款方或平台追讨，必要时报警。谨防上当受骗。"), "Larp Launcher"))
+        {
+            cfg.Notice = false;
+            cfg.Save();
+        }
         Form = new GtaForm(cfg);
         foreach (string a0 in args) if (a0 == "--play") { Form.StartGame(); break; }
         Application.Run(Form);
@@ -884,6 +888,7 @@ class LauncherConfig
     public string GameDir = "";
     public string LarpDir = "";
     public string Lang = "zhCN";
+    public bool Notice = true;
 
     public static string FilePath { get { return Path.Combine(LarpLauncher.ExeDir, "launcher.ini"); } }
 
@@ -902,6 +907,7 @@ class LauncherConfig
                     if (k == "game_dir") c.GameDir = v;
                     else if (k == "larp_dir") c.LarpDir = v;
                     else if (k == "lang") c.Lang = v;
+                    else if (k == "notice") c.Notice = v != "0";
                 }
         }
         catch { }
@@ -912,7 +918,7 @@ class LauncherConfig
     {
         try
         {
-            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine, new UTF8Encoding(false));
+            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine, new UTF8Encoding(false));
         }
         catch { }
     }
@@ -937,10 +943,17 @@ class DarkDialog : Form
     bool drag;
     Point dragStart;
     public int Choice = -1;
+    public bool DontShowAgain { get { return checkOn; } }
+    readonly bool withCheck;
+    bool checkOn;
+    Rectangle checkRect, checkLabelRect;
     float k = 1f;
 
-    public DarkDialog(string title, string message, string[] buttons)
+    public DarkDialog(string title, string message, string[] buttons) : this(title, message, buttons, false) { }
+
+    public DarkDialog(string title, string message, string[] buttons, bool withCheckbox)
     {
+        withCheck = withCheckbox;
         dlgTitle = title; dlgMessage = message; dlgButtons = buttons;
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
         FormBorderStyle = FormBorderStyle.None;
@@ -954,12 +967,18 @@ class DarkDialog : Form
         int bw = S(120), bh = S(44), gap = S(14);
         int contentW = Math.Max(S(440), ts.Width + S(10));
         int w = contentW + S(64);
-        int h = S(96) + ts.Height + S(40) + bh + S(26);
+        int checkSpace = withCheckbox ? S(48) : 0;
+        int h = S(96) + ts.Height + S(40) + bh + S(26) + checkSpace;
         ClientSize = new Size(w, h);
         try { using (GraphicsPath gp = RoundPath(new Rectangle(0, 0, w, h), S(16))) Region = new Region(gp); } catch { }
         int total = buttons.Length * bw + (buttons.Length - 1) * gap;
         int sx = (w - total) / 2;
         int by = h - S(26) - bh;
+        if (withCheckbox)
+        {
+            checkRect = new Rectangle(S(28), by - S(42), S(24), S(24));
+            checkLabelRect = new Rectangle(S(60), by - S(44), w - S(120), S(28));
+        }
         rects = new Rectangle[buttons.Length];
         for (int i = 0; i < buttons.Length; i++) rects[i] = new Rectangle(sx + i * (bw + gap), by, bw, bh);
         closeRect = new Rectangle(w - S(42), S(14), S(26), S(26));
@@ -990,6 +1009,21 @@ class DarkDialog : Form
         if (ch) { using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 220, 40, 70))) g.FillEllipse(b, closeRect); }
         TextRenderer.DrawText(g, "X", new Font("Segoe UI", 10f, FontStyle.Bold), closeRect, ch ? Color.White : Color.FromArgb(200, 200, 205, 215), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         TextRenderer.DrawText(g, dlgMessage, new Font("Microsoft YaHei UI", 10.5f), new Rectangle(S(28), S(84), Width - S(56), Height - S(84) - S(96)), Color.FromArgb(232, 214, 216, 226), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.Left | TextFormatFlags.Top);
+        if (withCheck)
+        {
+            using (GraphicsPath gp = RoundPath(checkRect, S(5)))
+            {
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(240, 30, 30, 42))) g.FillPath(b, gp);
+                using (Pen p = new Pen(checkOn ? Color.FromArgb(255, 255, 45, 111) : Color.FromArgb(110, 130, 136, 152), 1.6f)) g.DrawPath(p, gp);
+            }
+            if (checkOn)
+            {
+                Rectangle inner = new Rectangle(checkRect.X + S(6), checkRect.Y + S(6), checkRect.Width - S(12), checkRect.Height - S(12));
+                using (GraphicsPath gpi = RoundPath(inner, S(3)))
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 255, 45, 111))) g.FillPath(b, gpi);
+            }
+            TextRenderer.DrawText(g, L.T("不再提示"), new Font("Microsoft YaHei UI", 9.5f), checkLabelRect, Color.FromArgb(225, 214, 216, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        }
         for (int i = 0; i < rects.Length; i++)
         {
             Rectangle r = rects[i];
@@ -1024,6 +1058,7 @@ class DarkDialog : Form
         base.OnMouseDown(e);
         if (e.Button != MouseButtons.Left) return;
         if (closeRect.Contains(e.Location)) { Choice = -1; DialogResult = DialogResult.Cancel; Close(); return; }
+        if (withCheck && (checkRect.Contains(e.Location) || checkLabelRect.Contains(e.Location))) { checkOn = !checkOn; Invalidate(); return; }
         foreach (Rectangle r in rects) if (r.Contains(e.Location)) return;
         drag = true; dragStart = Cursor.Position;
     }
@@ -1051,6 +1086,15 @@ class DarkDialog : Form
 static class Dlg
 {
     public const string Title = "Grand Theft Auto VI";
+    public static bool InfoWithCheck(IWin32Window owner, string text, string title = null)
+    {
+        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("确定") }, true))
+        {
+            if (owner != null) d.StartPosition = FormStartPosition.CenterParent;
+            d.ShowDialog(owner);
+            return d.DontShowAgain;
+        }
+    }
     public static void Info(IWin32Window owner, string text, string title = null)
     {
         using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("确定") }))

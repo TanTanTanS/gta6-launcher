@@ -178,6 +178,7 @@ static class L
         d["本软件完全免费开源。若你已向第三方付费，请向收款方或平台追讨，必要时报警。谨防上当受骗。"] = new string[] { "本軟體完全免費開源。若你已向第三方付費，請向收款方或平台追討，必要時報警。謹防上當受騙。", "This software is completely free and open source. If you paid a third party for it, seek a refund from the seller or platform, and report it to the police if necessary. Do not be scammed.", "Программа полностью бесплатна и открыта. Если вы заплатили третьей стороне, требуйте возврат у продавца или платформы, при необходимости обратитесь в полицию. Не дайте себя обмануть.", "Ce logiciel est entierement gratuit et open source. Si vous avez paye un tiers, demandez un remboursement au vendeur ou a la plateforme, et signalez-le a la police si necessaire. Ne vous faites pas arnaquer.", "本ソフトは完全無料・オープンソースです。第三者に支払った場合は販売者またはプラットフォームに返金を求め、必要なら警察に通報してください。詐欺にご注意ください。" };
         d["GitHub 发布页"] = new string[] { "GitHub 發佈頁", "GitHub releases", "Релизы GitHub", "Versions GitHub", "GitHub リリース" };
         d["最新版本下载"] = new string[] { "最新版本下載", "Latest release", "Последний релиз", "Derniere version", "最新版ダウンロード" };
+        d["不再提示"] = new string[] { "不再提示", "Do not show again", "Больше не показывать", "Ne plus afficher", "今後表示しない" };
         return d;
     }
 }
