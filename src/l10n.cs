@@ -214,6 +214,15 @@ static class L
         d["包含 RC 版本"] = new string[] { "包含 RC 版本", "Include RC builds", "Включать RC-сборки", "Inclure les versions RC", "RC 版を含める" };
         d["开"] = new string[] { "開", "On", "Вкл.", "Activé", "オン" };
         d["关"] = new string[] { "關", "Off", "Выкл.", "Désactivé", "オフ" };
+        d["配置文件"] = new string[] { "設定檔", "Profiles", "Профили", "Profils", "プロファイル" };
+        d["导出或导入启动器配置"] = new string[] { "匯出或匯入啟動器設定", "Export or import launcher config", "Экспорт/импорт настроек", "Exporter/importer la configuration", "設定のエクスポート/インポート" };
+        d["帮助与更新"] = new string[] { "說明與更新", "Help & updates", "Помощь и обновления", "Aide et mises à jour", "ヘルプと更新" };
+        d["使用说明、离线更新包"] = new string[] { "使用說明、離線更新包", "Guide, offline update package", "Инструкция, офлайн-обновление", "Guide, mise à jour hors ligne", "ガイド、オフライン更新" };
+        d["游戏与存档"] = new string[] { "遊戲與存檔", "Game & saves", "Игра и сохранения", "Jeu et sauvegardes", "ゲームとセーブ" };
+        d["获取游戏本体、存档管理"] = new string[] { "取得遊戲本體、存檔管理", "Get the game, manage saves", "Получить игру, сохранения", "Obtenir le jeu, sauvegardes", "ゲーム入手、セーブ管理" };
+        d["链接与外观"] = new string[] { "連結與外觀", "Links & appearance", "Ссылки и оформление", "Liens et apparence", "リンクと外観" };
+        d["GitHub 发布页、背景图"] = new string[] { "GitHub 發佈頁、背景圖", "GitHub releases, wallpaper", "GitHub и обои", "GitHub, fond d'écran", "GitHub、壁紙" };
+        d["检测 Pre-release / RC 版本"] = new string[] { "偵測 Pre-release / RC 版本", "Include pre-release / RC builds", "Включая pre-release / RC", "Inclure les versions pre-release / RC", "Pre-release / RC を含める" };
         return d;
     }
 }
