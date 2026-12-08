@@ -1466,13 +1466,14 @@ class BackgroundPickerForm : Form
 {
     readonly List<Image> bgs;
     readonly Action<int> applyAction;
-    int selected;          // 0 = 轮播, k>=1 => 背景 k
+    bool autoSel;
+    int selected;              // 0..bgs.Count-1
     readonly int count;
-    readonly Image[] thumbs;
-    Rectangle previewRect, stripRect, applyRect, closeRect, leftRect, rightRect;
+    Image[] thumbs;
+    Rectangle previewRect, stripRect, applyRect, closeRect, toggleRect, leftRect, rightRect;
     int thumbW, thumbH, thumbGap;
     int hoverThumb = -1;
-    int hoverBtn = 0; // 1=auto? use: 1 left 2 right 3 apply 4 close
+    int hoverBtn = 0;
     bool drag; Point dragStart;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -1480,32 +1481,35 @@ class BackgroundPickerForm : Form
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
-    public BackgroundPickerForm(List<Image> backgrounds, int current, Action<int> applyCb)
+    public BackgroundPickerForm(List<Image> backgrounds, int current, Action<int> applyCb, int currentIndex)
     {
         bgs = backgrounds;
         applyAction = applyCb;
-        count = bgs.Count + 1;
-        selected = current < 0 ? 0 : Math.Min(current + 1, count - 1);
+        count = Math.Max(1, bgs.Count);
+        autoSel = current < 0;
+        selected = autoSel ? currentIndex : current;
+        if (selected < 0 || selected >= count) selected = 0;
 
         Text = L.T("背景选择");
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
         KeyPreview = true;
+        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        DoubleBuffered = true;
         BackColor = Color.FromArgb(16, 16, 22);
 
-        // 16:9 预览居中，控件紧凑排布
         int formW = LarpLauncher.S(1104);
         int previewW = formW - LarpLauncher.S(24);
         int previewH = (int)(previewW * 9.0 / 16.0);
         thumbGap = LarpLauncher.S(6);
-        thumbW = (previewW - 11 * thumbGap) / 12;
+        thumbW = (previewW - (count - 1) * thumbGap) / count;
         thumbH = thumbW * 9 / 16;
-        int stripTotal = 12 * thumbW + 11 * thumbGap;
+        int stripTotal = count * thumbW + (count - 1) * thumbGap;
         int previewX = LarpLauncher.S(12), previewY = LarpLauncher.S(62);
         int stripY = previewY + previewH + LarpLauncher.S(14);
         int by = stripY + thumbH + LarpLauncher.S(24);
-        int formH = by + LarpLauncher.S(48) + LarpLauncher.S(22);
+        int formH = by + LarpLauncher.S(46) + LarpLauncher.S(22);
         Size = new Size(formW, formH);
         try { using (GraphicsPath gp = Round(new Rectangle(0, 0, Width, Height), LarpLauncher.S(16))) Region = new Region(gp); } catch { }
 
@@ -1513,12 +1517,16 @@ class BackgroundPickerForm : Form
         stripRect = new Rectangle((formW - stripTotal) / 2, stripY, stripTotal, thumbH);
         leftRect = new Rectangle(previewX + LarpLauncher.S(14), previewY + previewH / 2 - LarpLauncher.S(25), LarpLauncher.S(50), LarpLauncher.S(50));
         rightRect = new Rectangle(previewX + previewW - LarpLauncher.S(14) - LarpLauncher.S(50), leftRect.Y, LarpLauncher.S(50), LarpLauncher.S(50));
-        applyRect = new Rectangle(formW / 2 - LarpLauncher.S(210), by, LarpLauncher.S(190), LarpLauncher.S(48));
-        closeRect = new Rectangle(formW / 2 + LarpLauncher.S(20), by, LarpLauncher.S(190), LarpLauncher.S(48));
+
+        int btnGap = LarpLauncher.S(18), bw = LarpLauncher.S(170), bh = LarpLauncher.S(46);
+        int totalW = LarpLauncher.S(150) + 2 * bw + 2 * btnGap;
+        int bx = (formW - totalW) / 2;
+        toggleRect = new Rectangle(bx, by, LarpLauncher.S(150), bh); bx += LarpLauncher.S(150) + btnGap;
+        applyRect = new Rectangle(bx, by, bw, bh); bx += bw + btnGap;
+        closeRect = new Rectangle(bx, by, bw, bh);
 
         thumbs = new Image[count];
-        thumbs[0] = MakeAutoThumb(thumbW * 2, thumbH * 2);
-        for (int i = 0; i < bgs.Count; i++) thumbs[i + 1] = MakeThumb(bgs[i], thumbW * 2, thumbH * 2);
+        for (int i = 0; i < count; i++) thumbs[i] = MakeThumb(bgs[i], thumbW * 2, thumbH * 2);
     }
 
     static GraphicsPath Round(Rectangle r, int rad)
@@ -1535,7 +1543,7 @@ class BackgroundPickerForm : Form
         return p;
     }
 
-    int ApplyValue() { return selected == 0 ? -1 : selected - 1; }
+    int ApplyValue() { return autoSel ? -1 : selected; }
 
     void ApplyAndClose()
     {
@@ -1556,34 +1564,9 @@ class BackgroundPickerForm : Form
         return b;
     }
 
-    Image MakeAutoThumb(int tw, int th)
-    {
-        Bitmap b = new Bitmap(tw, th);
-        using (Graphics g = Graphics.FromImage(b))
-        {
-            g.Clear(Color.FromArgb(24, 24, 32));
-            int n = Math.Min(4, bgs.Count);
-            for (int i = 0; i < n; i++)
-            {
-                int halfW = tw / 2, halfH = th / 2;
-                int ox = (i % 2) * halfW, oy = (i / 2) * halfH;
-                double sc = Math.Max((double)halfW / bgs[i].Width, (double)halfH / bgs[i].Height);
-                int iw = (int)(bgs[i].Width * sc), ih = (int)(bgs[i].Height * sc);
-                g.SetClip(new Rectangle(ox, oy, halfW, halfH));
-                g.DrawImage(bgs[i], ox + (halfW - iw) / 2, oy + (halfH - ih) / 2, iw, ih);
-            }
-            g.ResetClip();
-            using (SolidBrush bb = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillRectangle(bb, 0, 0, tw, th);
-            TextRenderer.DrawText(g, L.T("轮播"), new Font("Microsoft YaHei UI", 14f, FontStyle.Bold), new Rectangle(0, 0, tw, th), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        }
-        return b;
-    }
-
     Rectangle ThumbRect(int i)
     {
-        int total = count * thumbW + (count - 1) * thumbGap;
-        int x0 = (Width - total) / 2;
-        return new Rectangle(x0 + i * (thumbW + thumbGap), stripRect.Y, thumbW, thumbH);
+        return new Rectangle(stripRect.X + i * (thumbW + thumbGap), stripRect.Y, thumbW, thumbH);
     }
 
     void DrawImageFit(Graphics g, Image img, Rectangle area)
@@ -1607,45 +1590,25 @@ class BackgroundPickerForm : Form
         string hint = "◀ ▶ 切换   Enter 应用";
         TextRenderer.DrawText(g, hint, new Font("Microsoft YaHei UI", 8.5f), new Rectangle(Width - LarpLauncher.S(30) - LarpLauncher.S(320), LarpLauncher.S(18), LarpLauncher.S(320), LarpLauncher.S(28)), Color.FromArgb(165, 190, 196, 210), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
 
-        // 大预览
-        using (GraphicsPath pv = Round(previewRect, LarpLauncher.S(10)))
-        {
-            g.SetClip(pv);
-            using (SolidBrush pb = new SolidBrush(Color.FromArgb(8, 8, 12))) g.FillRectangle(pb, previewRect);
-            if (selected == 0) DrawImageFit(g, thumbs[0], previewRect);
-            else if (selected - 1 < bgs.Count) DrawImageFit(g, bgs[selected - 1], previewRect);
-            else DrawImageFit(g, thumbs[0], previewRect);
-            g.ResetClip();
-            using (Pen pp = new Pen(Color.FromArgb(70, 255, 255, 255), 1f)) g.DrawPath(pp, pv);
-        }
-        string pos = (selected + 1) + " / " + count;
-        TextRenderer.DrawText(g, pos, new Font("Microsoft YaHei UI", 9f), new Rectangle(previewRect.Right - LarpLauncher.S(90), previewRect.Bottom - LarpLauncher.S(28), LarpLauncher.S(78), LarpLauncher.S(22)), Color.FromArgb(190, 220, 224, 232), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        DrawImageFit(g, bgs[selected], previewRect);
 
-        // 左右箭头
         DrawArrow(g, leftRect, "◀", hoverBtn == 1);
         DrawArrow(g, rightRect, "▶", hoverBtn == 2);
 
-        // 底部缩略图
         for (int i = 0; i < count; i++)
         {
             Rectangle tr = ThumbRect(i);
-            bool sel = i == selected;
+            bool sel = !autoSel && i == selected;
             bool hov = i == hoverThumb;
-            using (GraphicsPath tp = Round(tr, LarpLauncher.S(6)))
-            {
-                g.SetClip(tp);
-                using (SolidBrush tb = new SolidBrush(Color.FromArgb(24, 24, 32))) g.FillRectangle(tb, tr);
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                g.DrawImage(thumbs[i], tr);
-                g.ResetClip();
-                if (sel) using (Pen sp = new Pen(Color.FromArgb(255, 45, 111), LarpLauncher.S(2))) g.DrawPath(sp, tp);
-                else using (Pen sp = new Pen(Color.FromArgb(hov ? 170 : 70, 255, 255, 255), 1f)) g.DrawPath(sp, tp);
-            }
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.DrawImage(thumbs[i], tr);
+            if (sel) using (Pen sp = new Pen(Color.FromArgb(255, 45, 111), LarpLauncher.S(2))) g.DrawRectangle(sp, tr.X, tr.Y, tr.Width - 1, tr.Height - 1);
+            else using (Pen sp = new Pen(Color.FromArgb(hov ? 170 : 70, 255, 255, 255), 1f)) g.DrawRectangle(sp, tr.X, tr.Y, tr.Width - 1, tr.Height - 1);
         }
 
-        // 按钮
-        DrawButton(g, applyRect, L.T("应用"), true, hoverBtn == 3);
-        DrawButton(g, closeRect, L.T("关闭"), false, hoverBtn == 4);
+        DrawButton(g, toggleRect, L.T("轮播"), autoSel, hoverBtn == 5, true);
+        DrawButton(g, applyRect, L.T("应用"), true, hoverBtn == 3, false);
+        DrawButton(g, closeRect, L.T("关闭"), false, hoverBtn == 4, false);
     }
 
     void DrawArrow(Graphics g, Rectangle r, string ch, bool hover)
@@ -1655,15 +1618,17 @@ class BackgroundPickerForm : Form
         TextRenderer.DrawText(g, ch, new Font("Segoe UI", 18f, FontStyle.Bold), r, c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
-    void DrawButton(Graphics g, Rectangle r, string text, bool primary, bool hover)
+    void DrawButton(Graphics g, Rectangle r, string text, bool primary, bool hover, bool toggleStyle)
     {
         using (GraphicsPath gp = Round(r, LarpLauncher.S(13)))
         {
-            Color fill = primary ? (hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111)) : (hover ? Color.FromArgb(52, 52, 66) : Color.FromArgb(34, 34, 46));
+            Color fill;
+            if (toggleStyle && !primary) fill = hover ? Color.FromArgb(52, 52, 66) : Color.FromArgb(34, 34, 46);
+            else fill = primary ? (hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111)) : (hover ? Color.FromArgb(52, 52, 66) : Color.FromArgb(34, 34, 46));
             using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, gp);
             if (!primary) using (Pen p = new Pen(Color.FromArgb(85, 255, 255, 255), 1f)) g.DrawPath(p, gp);
         }
-        TextRenderer.DrawText(g, text, new Font("Microsoft YaHei UI", 11f, FontStyle.Bold), r, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, text, new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold), r, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -1679,7 +1644,7 @@ class BackgroundPickerForm : Form
         int oldThumb = hoverThumb, oldBtn = hoverBtn;
         hoverThumb = -1;
         for (int i = 0; i < count; i++) if (ThumbRect(i).Contains(e.Location)) { hoverThumb = i; break; }
-        hoverBtn = leftRect.Contains(e.Location) ? 1 : rightRect.Contains(e.Location) ? 2 : applyRect.Contains(e.Location) ? 3 : (closeRect.Contains(e.Location) ? 4 : 0);
+        hoverBtn = leftRect.Contains(e.Location) ? 1 : rightRect.Contains(e.Location) ? 2 : applyRect.Contains(e.Location) ? 3 : closeRect.Contains(e.Location) ? 4 : (toggleRect.Contains(e.Location) ? 5 : 0);
         if (oldThumb != hoverThumb || oldBtn != hoverBtn) Invalidate();
         Cursor = (hoverThumb >= 0 || hoverBtn > 0) ? Cursors.Hand : Cursors.Default;
     }
@@ -1690,9 +1655,10 @@ class BackgroundPickerForm : Form
         if (e.Button != MouseButtons.Left) return;
         if (closeRect.Contains(e.Location)) { Close(); return; }
         if (applyRect.Contains(e.Location)) { ApplyAndClose(); return; }
-        if (leftRect.Contains(e.Location)) { selected = (selected + count - 1) % count; Invalidate(); return; }
-        if (rightRect.Contains(e.Location)) { selected = (selected + 1) % count; Invalidate(); return; }
-        for (int i = 0; i < count; i++) if (ThumbRect(i).Contains(e.Location)) { selected = i; Invalidate(); return; }
+        if (toggleRect.Contains(e.Location)) { autoSel = true; Invalidate(); return; }
+        if (leftRect.Contains(e.Location)) { autoSel = false; selected = (selected + count - 1) % count; Invalidate(); return; }
+        if (rightRect.Contains(e.Location)) { autoSel = false; selected = (selected + 1) % count; Invalidate(); return; }
+        for (int i = 0; i < count; i++) if (ThumbRect(i).Contains(e.Location)) { autoSel = false; selected = i; Invalidate(); return; }
         drag = true; dragStart = Cursor.Position;
     }
 
@@ -1702,15 +1668,15 @@ class BackgroundPickerForm : Form
     {
         base.OnDoubleClick(e);
         Point cp = PointToClient(Cursor.Position);
-        if (previewRect.Contains(cp) && (selected == 0 || selected - 1 < bgs.Count)) ApplyAndClose();
+        if (previewRect.Contains(cp)) ApplyAndClose();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         if (e.KeyCode == Keys.Escape) Close();
-        else if (e.KeyCode == Keys.Left) { selected = (selected + count - 1) % count; Invalidate(); }
-        else if (e.KeyCode == Keys.Right) { selected = (selected + 1) % count; Invalidate(); }
+        else if (e.KeyCode == Keys.Left) { autoSel = false; selected = (selected + count - 1) % count; Invalidate(); }
+        else if (e.KeyCode == Keys.Right) { autoSel = false; selected = (selected + 1) % count; Invalidate(); }
         else if (e.KeyCode == Keys.Enter) ApplyAndClose();
     }
 }
@@ -2445,7 +2411,7 @@ class GtaForm : Form
                 try { Process.Start(new ProcessStartInfo("https://github.com/TanTanTanS/larp-launcher/releases/latest") { UseShellExecute = true }); } catch { }
                 break;
             case ID_BG:
-                using (BackgroundPickerForm pf = new BackgroundPickerForm(LarpLauncher.Bgs, bgAuto ? -1 : bgIndex, SetBg)) pf.ShowDialog(this);
+                using (BackgroundPickerForm pf = new BackgroundPickerForm(LarpLauncher.Bgs, bgAuto ? -1 : bgIndex, SetBg, bgIndex)) pf.ShowDialog(this);
                 Invalidate();
                 break;
             case ID_SAVES:
