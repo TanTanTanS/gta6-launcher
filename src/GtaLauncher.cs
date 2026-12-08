@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.90.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.90.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.91.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.91.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.90";
+    public const string LauncherVersion = "1.4.91";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -1122,7 +1122,7 @@ class UpdateDialog : Form
     public UpdateDialog(string larpRoot)
     {
         root = larpRoot;
-        Text = L.T("更新 Larp");
+        Text = L.T("离线更新");
         StartPosition = FormStartPosition.CenterScreen;
         ShowInTaskbar = false;
         KeyPreview = true;
@@ -1135,7 +1135,7 @@ class UpdateDialog : Form
         KeyDown += delegate (object s2, KeyEventArgs ke) { if (ke.KeyCode == Keys.Escape) Close(); };
 
         Label title = new Label();
-        title.Text = L.T("更新 Larp");
+        title.Text = L.T("离线更新");
         title.Font = new Font("Microsoft YaHei UI", 16f, FontStyle.Bold);
         title.ForeColor = Color.FromArgb(255, 45, 111);
         title.AutoSize = false;
@@ -1162,29 +1162,25 @@ class UpdateDialog : Form
         Controls.Add(lblLocal);
 
         lblLatest = new Label();
-        lblLatest.Text = L.T("最新版本：未检查");
+        string dlssVer = Updater.InstalledDlssVersion(root);
+        lblLatest.Text = L.T("DLSS 版本：") + (dlssVer.Length > 0 ? dlssVer : L.T("未安装"));
         lblLatest.ForeColor = Color.FromArgb(200, 202, 212, 228);
         lblLatest.SetBounds(LarpLauncher.S(24), LarpLauncher.S(108), Width - LarpLauncher.S(48), LarpLauncher.S(26));
         Controls.Add(lblLatest);
 
         int bh = LarpLauncher.S(42), by = LarpLauncher.S(148);
         btnCheck = new Button();
-        StyleBtn(btnCheck, L.T("检查更新"), LarpLauncher.S(24), by, LarpLauncher.S(150), bh);
-        btnCheck.Click += delegate { CheckAsync(); };
-
         btnInstall = new Button();
-        StyleBtn(btnInstall, L.T("下载并安装"), LarpLauncher.S(186), by, LarpLauncher.S(150), bh);
         btnInstall.Enabled = false;
-        btnInstall.Click += delegate { InstallAsync(); };
 
         btnLocalZip = new Button();
-        StyleBtn(btnLocalZip, L.T("选择本机 UPDATE / DLSS 包…"), LarpLauncher.S(348), by, LarpLauncher.S(250), bh);
+        StyleBtn(btnLocalZip, L.T("选择本机更新包（Larp / DLSS）…"), LarpLauncher.S(24), by, Width - LarpLauncher.S(48), bh);
         btnLocalZip.Click += delegate { LocalZip(); };
 
         log = new TextBox();
         log.Multiline = true;
         log.ReadOnly = true;
-        log.ScrollBars = ScrollBars.None;
+        log.ScrollBars = ScrollBars.Vertical;
         log.BackColor = Color.FromArgb(24, 24, 34);
         log.ForeColor = Color.Gainsboro;
         log.BorderStyle = BorderStyle.None;
@@ -1192,8 +1188,8 @@ class UpdateDialog : Form
         log.SetBounds(LarpLauncher.S(24), LarpLauncher.S(206), Width - LarpLauncher.S(48), Height - LarpLauncher.S(206) - LarpLauncher.S(30));
         Controls.Add(log);
 
-        Log(L.T("国内网络会自动尝试 GitHub 代理：gh-proxy.com / ghproxy.net / ghfast.top"));
-        Log(L.T("也可以从浏览器/网盘下载 Larp 的 UPDATE zip 或 DLSS（Streamline）包，再用「选择本机 UPDATE / DLSS 包」离线覆盖。"));
+        Log(L.T("离线更新：Larp 的 UPDATE zip → 覆盖游戏目录"));
+        Log(L.T("DLSS（Streamline）zip → 解到 bin\\dlss"));
     }
 
     void Log(string s)
