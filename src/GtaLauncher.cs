@@ -1664,13 +1664,6 @@ class BackgroundPickerForm : Form
 
     protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); drag = false; }
 
-    protected override void OnDoubleClick(EventArgs e)
-    {
-        base.OnDoubleClick(e);
-        Point cp = PointToClient(Cursor.Position);
-        if (previewRect.Contains(cp)) ApplyAndClose();
-    }
-
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
