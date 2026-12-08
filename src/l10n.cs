@@ -211,6 +211,9 @@ static class L
         d["启动器已是最新"] = new string[] { "啟動器已是最新", "Launcher is up to date", "Лаунчер актуален", "Le launcher est à jour", "ランチャーは最新です" };
         d["启动器更新失败："] = new string[] { "啟動器更新失敗：", "Launcher update failed:", "Ошибка обновления лаунчера:", "Échec de la mise à jour du launcher :", "ランチャーの更新に失敗:" };
         d["启动器已是最新版本"] = new string[] { "啟動器已是最新版本", "The launcher is already up to date", "Лаунчер уже обновлён", "Le launcher est déjà à jour", "ランチャーは最新です" };
+        d["包含 RC 版本"] = new string[] { "包含 RC 版本", "Include RC builds", "Включать RC-сборки", "Inclure les versions RC", "RC 版を含める" };
+        d["开"] = new string[] { "開", "On", "Вкл.", "Activé", "オン" };
+        d["关"] = new string[] { "關", "Off", "Выкл.", "Désactivé", "オフ" };
         return d;
     }
 }

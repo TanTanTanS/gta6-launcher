@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.13.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.13.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.14.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.14.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.13";
+    public const string LauncherVersion = "1.4.14";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -40,6 +40,7 @@ static class LarpLauncher
         Application.SetCompatibleTextRenderingDefault(false);
         ExeDir = Path.GetDirectoryName(Application.ExecutablePath);
         LauncherConfig cfg = LauncherConfig.Load();
+    Updater.IncludeRc = cfg.IncludeRc;
         L.FromTag(cfg.Lang);
         Root = SilentFindLarp(cfg);
         GameDir = SilentFindGame(cfg);
@@ -437,6 +438,7 @@ class HardwareInfo
 }
 class Updater
 {
+    public static bool IncludeRc = false;
     public static string[] Mirrors = new string[] { "https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/", "https://ghproxy.homeboyc.cn/", "https://gh.llkk.cc/", "https://github.moeyy.xyz/", "https://ghproxy.1888866.xyz/", "https://hub.gitmirror.com/", "https://gh-proxy.net/", "https://ghproxy.cfd/", "https://gitproxy.click/", "https://gh-proxy.llyke.com/" };
 
     public static void Init()
@@ -483,22 +485,30 @@ class Updater
         string json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=40&x=" + DateTime.UtcNow.Ticks, 20000, out used);
         if (json == null) return null;
         string bestTag = "", bestName = "", bestUrl = "";
-        foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+        MatchCollection pm = Regex.Matches(json, "\"prerelease\"\\s*:\\s*(true|false)");
+        for (int i = 0; i < pm.Count; i++)
         {
-            string url = m.Groups[1].Value;
-            string fn = url.Substring(url.LastIndexOf('/') + 1);
-            if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
-            if (fn.IndexOf("-windows-", StringComparison.OrdinalIgnoreCase) < 0) continue;
-            if (fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-            if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
-            Match vm = Regex.Match(fn, @"larp-(v\d+(?:\.\d+){1,3}(?:-rc\.\d+)?)-windows-(?:UPDATE|FULL)\.zip", RegexOptions.IgnoreCase);
-            if (!vm.Success) continue;
-            string tag = vm.Groups[1].Value;
-            if (bestTag.Length == 0 || LarpVerNewer(tag, bestTag))
+            bool pre = pm[i].Groups[1].Value == "true";
+            if (pre && !IncludeRc) continue;
+            string seg = ReleaseSegment(json, pm, i);
+            foreach (Match m in Regex.Matches(seg, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
             {
-                bestTag = tag;
-                bestName = fn;
-                bestUrl = url;
+                string url = m.Groups[1].Value;
+                string fn = url.Substring(url.LastIndexOf('/') + 1);
+                if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+                if (fn.IndexOf("-windows-", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (!IncludeRc && fn.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                Match vm = Regex.Match(fn, @"larp-(v\d+(?:\.\d+){1,3}(?:-rc\.\d+)?)-windows-(?:UPDATE|FULL)\.zip", RegexOptions.IgnoreCase);
+                if (!vm.Success) continue;
+                string tag = vm.Groups[1].Value;
+                if (bestTag.Length == 0 || LarpVerNewer(tag, bestTag))
+                {
+                    bestTag = tag;
+                    bestName = fn;
+                    bestUrl = url;
+                }
             }
         }
         if (bestUrl.Length == 0) return null;
@@ -759,35 +769,51 @@ class Updater
     }
 
     // 在所有已发布 release 里找最新的 AMD 资产（AMD 版可能落后于 NVIDIA 最新版）
+    // 在所有已发布 release 里找最新的 AMD 资产（默认只看正式版，可勾选包含 RC）
     static string[] BestAmdAsset(string kind)
     {
         string used;
-        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=60", 15000, out used);
+        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=60&x=" + DateTime.UtcNow.Ticks, 20000, out used);
         if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。"));
         string bestVer = "", bestTag = "", bestName = "", bestUrl = "";
-        foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+        MatchCollection pm = Regex.Matches(json, "\"prerelease\"\\s*:\\s*(true|false)");
+        for (int i = 0; i < pm.Count; i++)
         {
-            string url = m.Groups[1].Value;
-            string fn = url.Substring(url.LastIndexOf('/') + 1);
-            if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
-            if (fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0) continue;
-            if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
-            Match vm = Regex.Match(fn, @"larp-(v\d+(?:\.\d+){1,3}(?:-amd(?:\.\d+)?)?)-windows-amd-", RegexOptions.IgnoreCase);
-            if (!vm.Success) continue;
-            string disp = vm.Groups[1].Value;
-            Match nm = Regex.Match(disp, @"v(\d+(?:\.\d+){1,3})");
-            string ver = nm.Success ? nm.Groups[1].Value : disp;
-            if (bestVer.Length == 0 || VerNewer(ver, bestVer))
+            bool pre = pm[i].Groups[1].Value == "true";
+            if (pre && !IncludeRc) continue;
+            string seg = ReleaseSegment(json, pm, i);
+            foreach (Match m in Regex.Matches(seg, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
             {
-                bestVer = ver;
-                bestTag = disp;
-                bestName = fn;
-                bestUrl = url;
+                string url = m.Groups[1].Value;
+                string fn = url.Substring(url.LastIndexOf('/') + 1);
+                if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+                if (fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (!IncludeRc && fn.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                Match vm = Regex.Match(fn, @"larp-(v\d+(?:\.\d+){1,3}(?:-amd(?:\.\d+)?)?)-windows-amd-", RegexOptions.IgnoreCase);
+                if (!vm.Success) continue;
+                string disp = vm.Groups[1].Value;
+                Match nm = Regex.Match(disp, @"v(\d+(?:\.\d+){1,3})");
+                string ver = nm.Success ? nm.Groups[1].Value : disp;
+                if (bestUrl.Length == 0 || VerNewer(ver, bestVer))
+                {
+                    bestVer = ver;
+                    bestTag = disp;
+                    bestName = fn;
+                    bestUrl = url;
+                }
             }
         }
         if (bestUrl.Length == 0) throw new Exception(L.T("这个 release 里没有 zip 资产。"));
         return new string[] { bestTag, bestVer, bestName, bestUrl };
     }
+    static string ReleaseSegment(string json, MatchCollection pm, int i)
+    {
+        int start = pm[i].Index;
+        int end = (i + 1 < pm.Count) ? pm[i + 1].Index : json.Length;
+        return json.Substring(start, end - start);
+    }
+
 
     public static string CheckLatestAmd(string root)
     {
@@ -1127,6 +1153,7 @@ class LauncherConfig
     public string Bg = "auto";
     public string SavePaths = "";
     public string DlssVersion = "";
+    public bool IncludeRc = false;
 
     public static string FilePath { get { return Path.Combine(LarpLauncher.ExeDir, "launcher.ini"); } }
 
@@ -1149,6 +1176,7 @@ class LauncherConfig
                     else if (k == "bg") c.Bg = v;
                     else if (k == "save_paths") c.SavePaths = v;
                     else if (k == "dlss_version") c.DlssVersion = v;
+                    else if (k == "include_rc") c.IncludeRc = v == "1";
                 }
         }
         catch { }
@@ -1159,7 +1187,7 @@ class LauncherConfig
     {
         try
         {
-            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine + "bg=" + Bg + Environment.NewLine + "save_paths=" + SavePaths + Environment.NewLine + "dlss_version=" + DlssVersion + Environment.NewLine, new UTF8Encoding(false));
+            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine + "bg=" + Bg + Environment.NewLine + "save_paths=" + SavePaths + Environment.NewLine + "dlss_version=" + DlssVersion + Environment.NewLine + "include_rc=" + (IncludeRc ? "1" : "0") + Environment.NewLine, new UTF8Encoding(false));
         }
         catch { }
     }
@@ -2114,7 +2142,7 @@ class SaveManagerForm : Form
 }
 class GtaForm : Form
 {
-    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18, ID_HOME = 19, ID_ABOUT = 20, ID_LAUNCHER_UPDATE = 21;
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18, ID_HOME = 19, ID_ABOUT = 20, ID_LAUNCHER_UPDATE = 21, ID_RC_TOGGLE = 22;
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
@@ -2293,6 +2321,7 @@ class GtaForm : Form
                 int dIcon = LarpLauncher.S(36), dGap = LarpLauncher.S(14), dRight = LarpLauncher.S(30);
         int dCloseX = drawerRect.Right - dRight - dIcon;
         int dUpdX = dCloseX - dGap - dIcon;
+        buttons.Add(new Btn { Rect = new Rectangle(dUpdX - LarpLauncher.S(184), LarpLauncher.S(26), LarpLauncher.S(170), LarpLauncher.S(36)), Text = "包含 RC 版本", Id = ID_RC_TOGGLE, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dUpdX, LarpLauncher.S(26), dIcon, dIcon), Text = "↻", Id = ID_LAUNCHER_UPDATE, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dCloseX, LarpLauncher.S(26), dIcon, dIcon), Text = "✕", Id = ID_SHEET, Drawer = true });
 
@@ -2950,6 +2979,7 @@ class GtaForm : Form
         bool busyPrimary = primary && LarpLauncher.Busy && primaryBusyText.Length > 0;
         string label = b.Text;
         if (b.Id == ID_BG) label = L.T("背景") + "：" + BgName();
+        if (b.Id == ID_RC_TOGGLE) label = L.T("包含 RC 版本") + "：" + (Updater.IncludeRc ? L.T("开") : L.T("关"));
         if (busyPrimary) label = L.T(primaryBusyText);
 
         if (b.Id == ID_SHEET)
@@ -3131,6 +3161,14 @@ class GtaForm : Form
             case ID_UPDATE: new UpdateDialog(LarpLauncher.Root).ShowDialog(this); break;
             case ID_RECHECK: Recheck(); break;
             case ID_HOME: drawerOpen = false; logBox.Visible = false; langOpen = false; Invalidate(); break;
+            case ID_RC_TOGGLE:
+                if (LarpLauncher.Busy) break;
+                cfg.IncludeRc = !cfg.IncludeRc;
+                cfg.Save();
+                Updater.IncludeRc = cfg.IncludeRc;
+                Recheck();
+                Invalidate();
+                break;
             case ID_LAUNCHER_UPDATE:
                 if (launcherUpdateAvailable) StartLauncherUpdate();
                 else { if (!LarpLauncher.Busy) { autoLauncherAfterCheck = true; Recheck(); } }
