@@ -2126,7 +2126,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(minX, wy, winW, wh), Text = "—", Id = ID_MIN });
         // 第二行右侧：只保留「设置」标签
         int tabY = LarpLauncher.S(36), tabH = LarpLauncher.S(32), tabW = LarpLauncher.S(58);
-        int setX = W - LarpLauncher.S(30) - tabW;
+        int setX = W - LarpLauncher.S(150);
         buttons.Add(new Btn { Rect = new Rectangle(setX, tabY, tabW, tabH), Text = "设置", Id = ID_DRAWER });
 
         // 抽屉内容
