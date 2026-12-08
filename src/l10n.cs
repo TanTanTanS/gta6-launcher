@@ -179,6 +179,17 @@ static class L
         d["GitHub 发布页"] = new string[] { "GitHub 發佈頁", "GitHub releases", "Релизы GitHub", "Versions GitHub", "GitHub リリース" };
         d["最新版本下载"] = new string[] { "最新版本下載", "Latest release", "Последний релиз", "Derniere version", "最新版ダウンロード" };
         d["不再提示"] = new string[] { "不再提示", "Do not show again", "Больше не показывать", "Ne plus afficher", "今後表示しない" };
+        d["轮播"] = new string[] { "輪播", "Slideshow", "Слайд-шоу", "Diaporama", "スライドショー" };
+        d["背景"] = new string[] { "背景", "Background", "Фон", "Fond", "背景" };
+        d["背景选择"] = new string[] { "背景選擇", "Choose background", "Выбор фона", "Choisir un fond", "背景を選択" };
+        d["来源"] = new string[] { "來源", "Source", "Источник", "Source", "ソース" };
+        d["添加位置"] = new string[] { "新增位置", "Add location", "Добавить путь", "Ajouter un emplacement", "場所を追加" };
+        d["选择存档文件夹"] = new string[] { "選擇存檔資料夾", "Choose the save folder", "Выберите папку сохранений", "Choisir le dossier de sauvegarde", "セーブフォルダーを選択" };
+        d["自定义"] = new string[] { "自訂", "Custom", "Другой", "Personnalisé", "カスタム" };
+        d["存档"] = new string[] { "存檔", "Save", "Сохранение", "Sauvegarde", "セーブ" };
+        d["存档位置"] = new string[] { "存檔位置", "Save locations", "Расположения сохранений", "Emplacements des sauvegardes", "セーブの場所" };
+        d["正在自动搜索存档位置…"] = new string[] { "正在自動搜尋存檔位置…", "Auto-searching for save locations…", "Автопоиск расположений сохранений…", "Recherche automatique des sauvegardes…", "セーブ位置を自動検索中…" };
+        d["自动发现"] = new string[] { "自動發現", "Auto-discovered", "Найдено автоматически", "Découvert", "自動検出" };
         return d;
     }
 }
