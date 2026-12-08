@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.86.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.86.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.87.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.87.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.86";
+    public const string LauncherVersion = "1.4.87";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -907,6 +907,9 @@ class Updater
             {
                 try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
                 DownloadProgressFrom(srcs[idx], tmp, timeoutMs, progress, delegate () { return false; });
+                string payloadKind = Path.GetExtension(dest).ToLowerInvariant();
+                if (payloadKind == ".zip" && !IsZipFile(tmp)) throw new IOException("payload is not a zip: " + srcs[idx]);
+                if (payloadKind == ".exe" && !IsMzFile(tmp)) throw new IOException("payload is not an exe: " + srcs[idx]);
                 try { if (File.Exists(dest)) File.Delete(dest); } catch { }
                 File.Move(tmp, dest);
                 return;
@@ -916,6 +919,41 @@ class Updater
         throw new Exception(L.T("下载失败：") + (lastErr.Length > 0 ? lastErr : L.T("GitHub 直连和所有代理都不通。")));
     }
 
+    static bool IsZipFile(string path)
+    {
+        try
+        {
+            using (FileStream fs = File.OpenRead(path))
+            {
+                if (fs.Length < 22) return false;
+                byte[] head = new byte[4];
+                if (fs.Read(head, 0, 4) < 4) return false;
+                if (head[0] != 0x50 || head[1] != 0x4B) return false;
+                long start = Math.Max(0, fs.Length - 65557);
+                fs.Seek(start, SeekOrigin.Begin);
+                byte[] tail = new byte[fs.Length - start];
+                int total = 0, n;
+                while ((n = fs.Read(tail, total, tail.Length - total)) > 0) { total += n; if (total >= tail.Length) break; }
+                for (int i = total - 22; i >= 0; i--)
+                    if (tail[i] == 0x50 && tail[i + 1] == 0x4B && tail[i + 2] == 0x05 && tail[i + 3] == 0x06) return true;
+                return false;
+            }
+        }
+        catch { return false; }
+    }
+    static bool IsMzFile(string path)
+    {
+        try
+        {
+            using (FileStream fs = File.OpenRead(path))
+            {
+                byte[] head = new byte[2];
+                if (fs.Read(head, 0, 2) < 2) return false;
+                return head[0] == 0x4D && head[1] == 0x5A;
+            }
+        }
+        catch { return false; }
+    }
     static void DownloadProgressFrom(string url, string dest, int timeoutMs, Action<long, long> progress)
     {
         DownloadProgressFrom(url, dest, timeoutMs, progress, null);
