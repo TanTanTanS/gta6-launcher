@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.14.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.14.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.15.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.15.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.14";
+    public const string LauncherVersion = "1.4.15";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -2979,9 +2979,23 @@ class GtaForm : Form
         bool busyPrimary = primary && LarpLauncher.Busy && primaryBusyText.Length > 0;
         string label = b.Text;
         if (b.Id == ID_BG) label = L.T("背景") + "：" + BgName();
-        if (b.Id == ID_RC_TOGGLE) label = L.T("包含 RC 版本") + "：" + (Updater.IncludeRc ? L.T("开") : L.T("关"));
         if (busyPrimary) label = L.T(primaryBusyText);
 
+        if (b.Id == ID_RC_TOGGLE)
+        {
+            int padT = LarpLauncher.S(6);
+            int swW = LarpLauncher.S(46), swH = LarpLauncher.S(24);
+            Rectangle sw = new Rectangle(r.Right - padT - swW, r.Y + (r.Height - swH) / 2, swW, swH);
+            TextRenderer.DrawText(g, L.T("包含 RC 版本"), new Font("Microsoft YaHei UI", 9.5f),
+                new Rectangle(r.X + padT, r.Y, r.Width - swW - padT * 3, r.Height),
+                b.Hover ? Color.White : Color.FromArgb(232, 238, 240, 248), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            FillRound(g, sw, swH / 2, Updater.IncludeRc ? Color.FromArgb(255, 45, 111) : Color.FromArgb(74, 76, 92));
+            int knob = swH - LarpLauncher.S(6);
+            int kx = Updater.IncludeRc ? sw.Right - LarpLauncher.S(3) - knob : sw.Left + LarpLauncher.S(3);
+            using (SolidBrush kb = new SolidBrush(Color.White))
+                g.FillEllipse(kb, new Rectangle(kx, sw.Y + LarpLauncher.S(3), knob, knob));
+            return;
+        }
         if (b.Id == ID_SHEET)
         {
             Color gc2 = b.Hover ? Color.White : Color.FromArgb(225, 240, 241, 248);
@@ -3037,7 +3051,7 @@ class GtaForm : Form
             else fill = b.Hover ? Color.FromArgb(255, 90, 142) : Color.FromArgb(255, 45, 111);
         }
         else if (topRight) fill = b.Hover ? (danger ? Color.FromArgb(160, 220, 40, 70) : Color.FromArgb(95, 255, 255, 255)) : Color.Transparent;
-        else if (b.Id == ID_RECHECK || b.Id == ID_LAUNCHER_UPDATE || b.Id == ID_SHEET) fill = Color.Transparent;
+        else if (b.Id == ID_RECHECK || b.Id == ID_LAUNCHER_UPDATE || b.Id == ID_SHEET || b.Id == ID_RC_TOGGLE) fill = Color.Transparent;
         else fill = b.Hover ? Color.FromArgb(250, 255, 45, 111) : Color.FromArgb(230, 54, 54, 72);
         if (fill.A > 0) FillRound(g, r, rad, fill);
         if (!primary && !topRight && fill.A > 0) StrokeRound(g, r, rad, Color.FromArgb(70, 255, 255, 255));
