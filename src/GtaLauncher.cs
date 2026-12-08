@@ -2125,8 +2125,8 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(closeX, wy, winW, wh), Text = "✕", Id = ID_CLOSE });
         buttons.Add(new Btn { Rect = new Rectangle(minX, wy, winW, wh), Text = "—", Id = ID_MIN });
         // 第二行右侧：只保留「设置」标签
-        int tabY = LarpLauncher.S(36), tabH = LarpLauncher.S(32), tabW = LarpLauncher.S(58);
-        int setX = W - LarpLauncher.S(150);
+        int tabY = LarpLauncher.S(36), tabH = LarpLauncher.S(36), tabW = LarpLauncher.S(76);
+        int setX = W - LarpLauncher.S(168);
         buttons.Add(new Btn { Rect = new Rectangle(setX, tabY, tabW, tabH), Text = "设置", Id = ID_DRAWER });
 
         // 抽屉内容
@@ -2731,7 +2731,7 @@ class GtaForm : Form
             bool active = (b.Id == ID_HOME && !drawerOpen) || (b.Id == ID_DRAWER && drawerOpen);
             if (b.Hover) using (SolidBrush hb = new SolidBrush(Color.FromArgb(38, 255, 255, 255))) g.FillRectangle(hb, r);
             Color tc2 = active ? Color.White : Color.FromArgb(165, 230, 232, 242);
-            TextRenderer.DrawText(g, label, new Font("Microsoft YaHei UI", 12f, FontStyle.Bold), r, tc2, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, label, new Font("Microsoft YaHei UI", 16f, FontStyle.Bold), r, tc2, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             return;
         }
         if (primary)
