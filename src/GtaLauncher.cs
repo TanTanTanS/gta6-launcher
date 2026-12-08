@@ -91,6 +91,7 @@ static class LarpLauncher
         try { Bg = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_BG))); } catch { }
         try { Logo = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_LOGO))); } catch { }
         HardwareInfo.Load();
+        Dlg.Info(null, L.T("本软件完全免费开源。若你已向第三方付费，请向收款方或平台追讨，必要时报警。谨防上当受骗。"), "Larp Launcher");
         Form = new GtaForm(cfg);
         foreach (string a0 in args) if (a0 == "--play") { Form.StartGame(); break; }
         Application.Run(Form);
@@ -1379,7 +1380,7 @@ class SaveManagerForm : Form
 }
 class GtaForm : Form
 {
-    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16;
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17;
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
@@ -1496,7 +1497,7 @@ class GtaForm : Form
         try { using (GraphicsPath wpath = Round(new Rectangle(0, 0, W, H), LarpLauncher.S(14))) Region = new Region(wpath); } catch { }
 
         drawerRect = new Rectangle(W - LarpLauncher.S(520), 0, LarpLauncher.S(520), H);
-        logRect = new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(588), LarpLauncher.S(456), H - LarpLauncher.S(588) - LarpLauncher.S(32));
+        logRect = new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(656), LarpLauncher.S(456), H - LarpLauncher.S(656) - LarpLauncher.S(32));
 
         // 主界面：左下角开始游戏
         buttons.Add(new Btn { Rect = new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(106), LarpLauncher.S(336), LarpLauncher.S(70)), Text = "开始游戏", Id = ID_PLAY });
@@ -1518,6 +1519,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(418), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "离线更新包", Id = ID_UPDATE, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "获取游戏本体", Id = ID_GAMELINK, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "存档管理", Id = ID_SAVES, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(530), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "GitHub 发布页", Id = ID_GITHUB, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120), LarpLauncher.S(26), LarpLauncher.S(88), LarpLauncher.S(36)), Text = "收起", Id = ID_SHEET, Drawer = true });
 
         logBox.Multiline = true;
@@ -1531,7 +1533,7 @@ class GtaForm : Form
         logBox.SetBounds(logRect.X, logRect.Y, logRect.Width, logRect.Height);
         Controls.Add(logBox);
 
-        langRect = new Rectangle(drawerRect.X + LarpLauncher.S(112), LarpLauncher.S(530), LarpLauncher.S(376), LarpLauncher.S(36));
+        langRect = new Rectangle(drawerRect.X + LarpLauncher.S(112), LarpLauncher.S(590), LarpLauncher.S(376), LarpLauncher.S(36));
         langItemH = LarpLauncher.S(36);
         langListRect = new Rectangle(langRect.X, langRect.Bottom + LarpLauncher.S(6), langRect.Width, langItemH * 6);
         RefreshUi();
@@ -1782,7 +1784,7 @@ class GtaForm : Form
         TextRenderer.DrawText(g, LarpLauncher.GameDir == null ? L.T("（未指定，点右侧选择）") : LarpLauncher.GameDir, new Font("Microsoft YaHei UI", 10.5f), new Rectangle(dx, LarpLauncher.S(268), LarpLauncher.S(340), LarpLauncher.S(28)), Color.White,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
-        TextRenderer.DrawText(g, L.T("语言"), new Font("Microsoft YaHei UI", 9.5f), new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(530), LarpLauncher.S(70), LarpLauncher.S(36)), Color.FromArgb(225, 195, 200, 214), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g, L.T("语言"), new Font("Microsoft YaHei UI", 9.5f), new Rectangle(drawerRect.X + LarpLauncher.S(32), LarpLauncher.S(590), LarpLauncher.S(70), LarpLauncher.S(36)), Color.FromArgb(225, 195, 200, 214), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         PaintLang(g);
         if (logVisible)
         {
@@ -2046,6 +2048,9 @@ class GtaForm : Form
             case ID_SHEET: drawerOpen = false; logBox.Visible = false; Invalidate(); break;
             case ID_DRAWER: drawerOpen = !drawerOpen; if (!drawerOpen) { logBox.Visible = false; langOpen = false; } Invalidate(); break;
             case ID_GAMELINK: OpenGameLink(); break;
+            case ID_GITHUB:
+                try { Process.Start(new ProcessStartInfo("https://github.com/TanTanTanS/larp-launcher/releases/latest") { UseShellExecute = true }); } catch { }
+                break;
             case ID_SAVES:
                 if (!HasLarp) { Dlg.Info(this, L.T("尚未安装 Larp —— 点「安装 Larp」联网安装")); break; }
                 using (SaveManagerForm sm = new SaveManagerForm(LarpLauncher.Root)) sm.ShowDialog(this);
