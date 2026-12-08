@@ -26,7 +26,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.0";
+    public const string LauncherVersion = "1.4.1";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
