@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.83.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.83.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.85.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.85.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.83";
+    public const string LauncherVersion = "1.4.85";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -445,6 +445,7 @@ class Updater
     public static bool IncludeRc = false;
     public static string LastRcTag = "";
     public static volatile bool CancelDownload;
+    public static bool StableOnly;
     public static string[] Mirrors = new string[] { "https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/", "https://ghproxy.homeboyc.cn/", "https://gh.llkk.cc/", "https://github.moeyy.xyz/", "https://ghproxy.1888866.xyz/", "https://hub.gitmirror.com/", "https://gh-proxy.net/", "https://ghproxy.cfd/", "https://gitproxy.click/", "https://gh-proxy.llyke.com/" };
 
     public static void Init()
@@ -488,9 +489,11 @@ class Updater
     public static string FindStableAsset(string kind)
     {
         bool old = IncludeRc;
+        bool oldStable = StableOnly;
         IncludeRc = false;
+        StableOnly = true;
         try { return FindLatestLarpAsset(kind); }
-        finally { IncludeRc = old; }
+        finally { IncludeRc = old; StableOnly = oldStable; }
     }
 
     static string FindLatestLarpAsset(string kind)
@@ -518,7 +521,7 @@ class Updater
                 string tag = vm.Groups[1].Value;
                 if (pre || tag.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0)
                     if (bestRc.Length == 0 || LarpVerNewer(tag, bestRc)) bestRc = tag;
-                if (pre && !IncludeRc) continue;
+                if (StableOnly && pre) continue;
                 if (!IncludeRc && tag.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 if (pre || tag.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0)
                     if (bestRc.Length == 0 || LarpVerNewer(tag, bestRc)) bestRc = tag;
@@ -800,7 +803,7 @@ class Updater
         for (int i = 0; i < pm.Count; i++)
         {
             bool pre = pm[i].Groups[1].Value == "true";
-            if (pre && !IncludeRc) continue;
+            if (StableOnly && pre) continue;
             string seg = ReleaseSegment(json, pm, i);
             foreach (Match m in Regex.Matches(seg, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
             {
@@ -2306,7 +2309,7 @@ class SaveManagerForm : Form
 }
 class GtaForm : Form
 {
-    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18, ID_HOME = 19, ID_ABOUT = 20, ID_LAUNCHER_UPDATE = 21, ID_RC_TOGGLE = 22, ID_CONFIG = 23, ID_SAVES_NAV = 24, ID_TRAINER = 25, ID_ROLLBACK = 26;
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18, ID_HOME = 19, ID_ABOUT = 20, ID_LAUNCHER_UPDATE = 21, ID_RC_TOGGLE = 22, ID_CONFIG = 23, ID_SAVES_NAV = 24, ID_TRAINER = 25, ID_ROLLBACK = 26, ID_CLEARCACHE = 27;
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
@@ -2497,6 +2500,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Text = L.T("切换"), Id = ID_BG, Drawer = true, Mode = 1 });
         buttons.Add(new Btn { Text = L.T("包含 RC 版本"), Id = ID_RC_TOGGLE, Drawer = true, Mode = 1 });
         buttons.Add(new Btn { Text = L.T("回退"), Id = ID_ROLLBACK, Drawer = true, Mode = 1 });
+        buttons.Add(new Btn { Text = L.T("清除"), Id = ID_CLEARCACHE, Drawer = true, Mode = 1 });
         int dIcon = LarpLauncher.S(36), dGap = LarpLauncher.S(14), dRight = LarpLauncher.S(30);
         int dCloseX = drawerRect.Right - dRight - dIcon;
         int dUpdX = dCloseX - dGap - dIcon;
@@ -3029,20 +3033,20 @@ class GtaForm : Form
         else
         {
             titles = new string[] { L.T("语言"), L.T("包含 RC 版本"), L.T("LARP 目录"), L.T("游戏目录"), L.T("离线更新包"),
-                L.T("使用说明"), L.T("获取游戏本体"), L.T("GitHub 发布页"), L.T("背景"),
+                L.T("使用说明"), L.T("获取游戏本体"), L.T("GitHub 发布页"), L.T("背景"), L.T("重新编译管线与纹理"),
                 L.T("当前 Larp 版本"), L.T("启动器版本"), L.T("DLSS 版本") };
             subs = new string[] { L.T("界面显示语言"), L.T("检测 Pre-release / RC 版本"), LarpLauncher.Root,
                 LarpLauncher.GameDir == null ? L.T("（未指定，点右侧选择）") : LarpLauncher.GameDir,
                 L.T("手动选择 UPDATE 包"), L.T("帮助与快捷键"), L.T("夸克网盘＋提取码 37LA"),
-                L.T("打开最新发行版页面"), L.T("选择背景壁纸"),
+                L.T("打开最新发行版页面"), L.T("选择背景壁纸"), L.T("清除 Larp 缓存，下次启动重新编译"),
                 L.T("已安装的 Larp 版本"), L.T("当前启动器版本"), L.T("bin\\dlss 中的 DLSS 版本") };
             if (latestRcTag.Length > 0) subs[1] = subs[1] + " · " + L.T("可获取") + " " + latestRcTag;
             if (rollbackAvailable)
             {
                 System.Collections.Generic.List<string> tl = new System.Collections.Generic.List<string>(titles);
                 System.Collections.Generic.List<string> sl = new System.Collections.Generic.List<string>(subs);
-                tl.Insert(12, L.T("回退到稳定版本"));
-                sl.Insert(12, L.T("当前为 RC 测试版，可重新安装最新正式版"));
+                tl.Insert(13, L.T("回退到稳定版本"));
+                sl.Insert(13, L.T("当前为 RC 测试版，可重新安装最新正式版"));
                 titles = tl.ToArray();
                 subs = sl.ToArray();
             }
@@ -3056,10 +3060,10 @@ class GtaForm : Form
             if (ri > 0) { using (Pen dp = new Pen(Color.FromArgb(34, 255, 255, 255), 1f)) g.DrawLine(dp, dx, ry, listRight, ry); }
             TextRenderer.DrawText(g, titles[ri], new Font("Microsoft YaHei UI", 12f), new Point(dx, ry + LarpLauncher.S(9)), Color.White);
             TextRenderer.DrawText(g, subs[ri], new Font("Microsoft YaHei UI", 9.5f), new Rectangle(dx, ry + LarpLauncher.S(37), LarpLauncher.S(300), LarpLauncher.S(20)), Color.FromArgb(170, 185, 190, 205), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            if (drawerMode == 1 && ri >= 9 && ri <= 11)
+            if (drawerMode == 1 && ri >= 10 && ri <= 12)
             {
-                string infoVal = (ri == 9) ? (string.IsNullOrEmpty(localVer) ? L.T("未知") : (localVer.StartsWith("v") ? localVer : "v" + localVer))
-                    : (ri == 10 ? "v" + LarpLauncher.LauncherVersion : (string.IsNullOrEmpty(dlssShowVer) ? L.T("未知") : dlssShowVer));
+                string infoVal = (ri == 10) ? (string.IsNullOrEmpty(localVer) ? L.T("未知") : (localVer.StartsWith("v") ? localVer : "v" + localVer))
+                    : (ri == 11 ? "v" + LarpLauncher.LauncherVersion : (string.IsNullOrEmpty(dlssShowVer) ? L.T("未知") : dlssShowVer));
                 TextRenderer.DrawText(g, infoVal, new Font("Microsoft YaHei UI", 11f), new Rectangle(drawerRect.Right - LarpLauncher.S(48) - LarpLauncher.S(220), ry + LarpLauncher.S(10), LarpLauncher.S(210), LarpLauncher.S(34)), Color.FromArgb(235, 240, 242, 248), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
             }
         }
@@ -3355,7 +3359,7 @@ class GtaForm : Form
     int RowTop { get { return LarpLauncher.S(146); } }
     int RowH { get { return LarpLauncher.S(64); } }
 
-    int ModeRowCount { get { return drawerMode == 0 ? 2 + cfgRows.Count : (rollbackAvailable ? 13 : 12); } }
+    int ModeRowCount { get { return drawerMode == 0 ? 2 + cfgRows.Count : (rollbackAvailable ? 14 : 13); } }
 
     string LocalLarpTag()
     {
@@ -3545,6 +3549,7 @@ class GtaForm : Form
             else if (b.Id == ID_GAMELINK || b.Id == ID_GITHUB) b.Text = L.T("打开");
             else if (b.Id == ID_BG) b.Text = L.T("切换");
             else if (b.Id == ID_ROLLBACK) b.Text = L.T("回退");
+            else if (b.Id == ID_CLEARCACHE) b.Text = L.T("清除");
         }
     }
 
@@ -3561,8 +3566,8 @@ class GtaForm : Form
         if (scrollOffset > scrollMax) scrollOffset = scrollMax;
         int[] ids = drawerMode == 0
             ? new int[] { ID_EXPORT, ID_IMPORT }
-            : new int[] { ID_LARP, ID_GAME, ID_UPDATE, ID_HELP, ID_GAMELINK, ID_GITHUB, ID_BG };
-        int[] rowIdx = drawerMode == 0 ? new int[] { 0, 1 } : new int[] { 2, 3, 4, 5, 6, 7, 8 };
+            : new int[] { ID_LARP, ID_GAME, ID_UPDATE, ID_HELP, ID_GAMELINK, ID_GITHUB, ID_BG, ID_CLEARCACHE };
+        int[] rowIdx = drawerMode == 0 ? new int[] { 0, 1 } : new int[] { 2, 3, 4, 5, 6, 7, 8, 9 };
         for (int i = 0; i < ids.Length; i++)
         {
             Btn b = BtnById(ids[i]);
@@ -3779,7 +3784,23 @@ class GtaForm : Form
                     StartUpdate();
                 }
                 break;
-            case ID_TRAINER: try { Process.Start(new ProcessStartInfo("https://bbs.3dmgame.com/thread-6723966-1-1.html") { UseShellExecute = true }); } catch { } break;
+            case ID_CLEARCACHE:
+                if (GameRunningNow()) { Dlg.Info(this, L.T("游戏运行中，先退出游戏再清除缓存。")); break; }
+                if (!Dlg.Confirm(this, L.T("将删除 Larp 的着色器与管线缓存（可能 10 GB 以上），下次启动会重新编译，可能需要较长时间。继续吗？"), L.T("清除缓存？"))) break;
+                try
+                {
+                    string cacheDir = Path.Combine(LarpLauncher.Root, "cache");
+                    foreach (string sub in new string[] { "pipelines", "shaders", "images" })
+                    {
+                        string p2 = Path.Combine(cacheDir, sub);
+                        try { if (Directory.Exists(p2)) Directory.Delete(p2, true); } catch { }
+                    }
+                    updateStatus = L.T("已清除管线与纹理缓存，下次启动重新编译。");
+                    Dlg.Info(this, L.T("已清除缓存。下次启动游戏时会重新编译着色器与管线，首次进入可能较慢。"));
+                    Invalidate();
+                }
+                catch (Exception ex) { Dlg.Info(this, L.T("清除缓存失败：") + ex.Message); }
+                break;            case ID_TRAINER: try { Process.Start(new ProcessStartInfo("https://bbs.3dmgame.com/thread-6723966-1-1.html") { UseShellExecute = true }); } catch { } break;
             case ID_CONFIG: drawerMode = 0; drawerOpen = true; langOpen = false; scrollOffset = 0; ReloadCfgRows(); LayoutRows(); Invalidate(); break;
             case ID_DRAWER: drawerMode = 1; drawerOpen = true; langOpen = false; scrollOffset = 0; LayoutRows(); Invalidate(); break;
             case ID_SAVES_NAV: drawerOpen = false; langOpen = false; if (!HasLarp) { Dlg.Info(this, L.T("尚未安装 Larp —— 点「安装 Larp」联网安装")); break; } using (SaveManagerForm sm = new SaveManagerForm(LarpLauncher.Root, cfg)) sm.ShowDialog(this); RefreshUi(); break;

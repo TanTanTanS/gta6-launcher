@@ -259,3 +259,12 @@ Larp 菜单显示方式（立即生效）	Larp 選單顯示方式（立即生效
 是否放弃本次更新？	是否放棄本次更新？	Abandon this update?	Отменить это обновление?	Abandonner cette mise à jour ?	この更新を中止しますか？
 已取消更新	已取消更新	Update canceled	Обновление отменено	Mise à jour annulée	更新をキャンセルしました
 确定要停止游戏吗？	確定要停止遊戲嗎？	Stop the game?	Остановить игру?	Arrêter le jeu ?	ゲームを停止しますか？
+重新编译管线与纹理	重新編譯管線與紋理	Rebuild pipelines & textures	Пересобрать конвейеры и текстуры	Recompiler pipelines et textures	パイプラインとテクスチャを再構築
+清除 Larp 缓存，下次启动重新编译	清除 Larp 快取，下次啟動重新編譯	Clear Larp cache, rebuild next launch	Очистить кэш Larp, пересборка при следующем запуске	Vider le cache Larp, reconstruction au prochain lancement	Larp キャッシュを削除し次回起動時に再構築
+清除	清除	Clear	Очистить	Vider	クリア
+清除缓存？	清除快取？	Clear cache?	Очистить кэш?	Vider le cache ?	キャッシュを削除しますか？
+将删除 Larp 的着色器与管线缓存（可能 10 GB 以上），下次启动会重新编译，可能需要较长时间。继续吗？	將刪除 Larp 的著色器與管線快取（可能 10 GB 以上），下次啟動會重新編譯，可能需要較長時間。繼續嗎？	This deletes Larp's shader and pipeline caches (10+ GB); they are rebuilt on next launch and may take long. Continue?	Будут удалены кэши шейдеров и конвейеров Larp (10+ ГБ); пересборка при следующем запуске может занять много времени. Продолжить?	Suppression des caches shaders/pipelines de Larp (10+ Go) ; reconstruction au prochain lancement, cela peut être long. Continuer ?	Larp のシェーダー/パイプラインキャッシュ（10GB 以上）を削除します。次回起動時に再構築され、時間がかかる場合があります。続行しますか？
+已清除管线与纹理缓存，下次启动重新编译。	已清除管線與紋理快取，下次啟動重新編譯。	Pipeline and texture caches cleared; rebuilt next launch.	Кэши конвейеров и текстур очищены; пересборка при следующем запуске.	Fichiers supprimés ; reconstruction au prochain lancement.	パイプラインとテクスチャのキャッシュを削除しました。次回起動時に再構築します。
+已清除缓存。下次启动游戏时会重新编译着色器与管线，首次进入可能较慢。	已清除快取。下次啟動遊戲時會重新編譯著色器與管線，首次進入可能較慢。	Cache cleared. Shaders and pipelines will be rebuilt on next launch; first entry may be slow.	Кэш очищен. Шейдеры и конвейеры пересоберутся при следующем запуске; первый вход может быть медленным.	Cache vidé. Les shaders et pipelines seront reconstruits au prochain lancement ; la première entrée peut être lente.	キャッシュを削除しました。次回起動時に再構築するため初回は遅くなる場合があります。
+清除缓存失败：	清除快取失敗：	Failed to clear cache:	Не удалось очистить кэш:	Échec du vidage du cache :	キャッシュの削除に失敗しました：
+游戏运行中，先退出游戏再清除缓存。	遊戲執行中，先結束遊戲再清除快取。	The game is running; close it before clearing the cache.	Игра запущена; закройте её перед очисткой кэша.	Le jeu est en cours ; fermez-le avant de vider le cache.	ゲーム実行中です。終了してからキャッシュを削除してください。
