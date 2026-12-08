@@ -722,7 +722,7 @@ class UpdateDialog : Form
     {
         root = larpRoot;
         Text = "更新 Larp";
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(600, 430);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -944,7 +944,7 @@ class DarkDialog : Form
         dlgTitle = title; dlgMessage = message; dlgButtons = buttons;
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
         FormBorderStyle = FormBorderStyle.None;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         ShowInTaskbar = false;
         KeyPreview = true;
         BackColor = Color.FromArgb(18, 18, 26);
@@ -1053,15 +1053,28 @@ static class Dlg
     public const string Title = "Grand Theft Auto VI";
     public static void Info(IWin32Window owner, string text, string title = null)
     {
-        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("确定") })) d.ShowDialog(owner);
+        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("确定") }))
+        {
+            if (owner != null) d.StartPosition = FormStartPosition.CenterParent;
+            d.ShowDialog(owner);
+        }
     }
     public static bool Confirm(IWin32Window owner, string text, string title = null)
     {
-        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("是"), L.T("否") })) return d.ShowDialog(owner) == DialogResult.OK;
+        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("是"), L.T("否") }))
+        {
+            if (owner != null) d.StartPosition = FormStartPosition.CenterParent;
+            return d.ShowDialog(owner) == DialogResult.OK;
+        }
     }
     public static int Ask3(IWin32Window owner, string text, string title = null)
     {
-        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("是"), L.T("否"), L.T("取消") })) { d.ShowDialog(owner); return d.Choice; }
+        using (DarkDialog d = new DarkDialog(title ?? Title, text, new string[] { L.T("是"), L.T("否"), L.T("取消") }))
+        {
+            if (owner != null) d.StartPosition = FormStartPosition.CenterParent;
+            d.ShowDialog(owner);
+            return d.Choice;
+        }
     }
 }
 class SaveManagerForm : Form
@@ -1110,7 +1123,7 @@ class SaveManagerForm : Form
 
         Text = "存档管理";
         FormBorderStyle = FormBorderStyle.None;
-        StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterScreen;
         ShowInTaskbar = false;
         KeyPreview = true;
         BackColor = Color.FromArgb(18, 18, 26);
