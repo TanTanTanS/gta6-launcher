@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.91.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.91.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.92.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.92.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.91";
+    public const string LauncherVersion = "1.4.92";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -1077,7 +1077,7 @@ class UpdateDialog : Form
     readonly string root;
     TextBox log;
     Label lblLocal, lblLatest;
-    Button btnCheck, btnInstall, btnLocalZip;
+    Button btnCheck, btnInstall, btnLocalZip, btnDlssZip;
     string latestUrl = "", latestTag = "";
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -1174,8 +1174,12 @@ class UpdateDialog : Form
         btnInstall.Enabled = false;
 
         btnLocalZip = new Button();
-        StyleBtn(btnLocalZip, L.T("选择本机更新包（Larp / DLSS）…"), LarpLauncher.S(24), by, Width - LarpLauncher.S(48), bh);
+        StyleBtn(btnLocalZip, L.T("选择 Larp 更新包…"), LarpLauncher.S(24), by, (Width - LarpLauncher.S(60)) / 2, bh);
         btnLocalZip.Click += delegate { LocalZip(); };
+
+        btnDlssZip = new Button();
+        StyleBtn(btnDlssZip, L.T("选择 DLSS 包…"), LarpLauncher.S(36) + (Width - LarpLauncher.S(60)) / 2, by, (Width - LarpLauncher.S(60)) / 2, bh);
+        btnDlssZip.Click += delegate { DlssZip(); };
 
         log = new TextBox();
         log.Multiline = true;
@@ -1188,8 +1192,8 @@ class UpdateDialog : Form
         log.SetBounds(LarpLauncher.S(24), LarpLauncher.S(206), Width - LarpLauncher.S(48), Height - LarpLauncher.S(206) - LarpLauncher.S(30));
         Controls.Add(log);
 
-        Log(L.T("离线更新：Larp 的 UPDATE zip → 覆盖游戏目录"));
-        Log(L.T("DLSS（Streamline）zip → 解到 bin\\dlss"));
+        Log(L.T("Larp 更新包：UPDATE zip → 覆盖游戏目录"));
+        Log(L.T("DLSS 包：Streamline zip → 解到 bin\\dlss"));
     }
 
     void Log(string s)
@@ -1273,28 +1277,39 @@ class UpdateDialog : Form
     {
         using (OpenFileDialog ofd = new OpenFileDialog())
         {
-            ofd.Filter = "更新包 (*.zip)|*.zip|所有文件 (*.*)|*.*";
+            ofd.Filter = "Larp 更新包 (*.zip)|*.zip|所有文件 (*.*)|*.*";
             if (ofd.ShowDialog() != DialogResult.OK) return;
             try
             {
-                Log(L.T("开始用本机包覆盖：") + ofd.FileName);
-                string kind = Updater.DetectPackageKind(ofd.FileName);
+                Log(L.T("开始用本机 Larp 包覆盖：") + ofd.FileName);
                 string detail;
-                if (kind == "dlss")
-                {
-                    int n = Updater.InstallDlss(ofd.FileName, root, out detail);
-                    string ver = Updater.InstalledDlssVersion(root);
-                    Log(L.T("DLSS 已离线安装：") + detail + (ver.Length > 0 ? " · " + ver : ""));
-                    Log(L.T("已放入 ") + Updater.DlssDir(root) + L.T("，重启游戏后生效。"));
-                    lblLatest.Text = L.T("DLSS 版本：") + ver;
-                }
-                else
-                {
-                    Updater.ApplyZip(ofd.FileName, root, out detail);
-                    Log(L.T("更新完成：") + detail);
-                    Log(L.T("重启游戏/启动器后生效。"));
-                    lblLocal.Text = L.T("本地版本：") + Updater.LocalVersion(root);
-                }
+                Updater.ApplyZip(ofd.FileName, root, out detail);
+                Log(L.T("更新完成：") + detail);
+                Log(L.T("重启游戏/启动器后生效。"));
+                lblLocal.Text = L.T("本地版本：") + Updater.LocalVersion(root);
+            }
+            catch (Exception ex)
+            {
+                Log(L.T("更新失败：") + ex.Message);
+            }
+        }
+    }
+
+    void DlssZip()
+    {
+        using (OpenFileDialog ofd = new OpenFileDialog())
+        {
+            ofd.Filter = "DLSS 包 (*.zip)|*.zip|所有文件 (*.*)|*.*";
+            if (ofd.ShowDialog() != DialogResult.OK) return;
+            try
+            {
+                Log(L.T("开始安装本机 DLSS 包：") + ofd.FileName);
+                string detail;
+                int n = Updater.InstallDlss(ofd.FileName, root, out detail);
+                string ver = Updater.InstalledDlssVersion(root);
+                Log(L.T("DLSS 已安装：") + detail + (ver.Length > 0 ? " · " + ver : ""));
+                Log(L.T("已放入 ") + Updater.DlssDir(root) + L.T("，重启游戏后生效。"));
+                lblLatest.Text = L.T("DLSS 版本：") + (ver.Length > 0 ? ver : L.T("未安装"));
             }
             catch (Exception ex)
             {
