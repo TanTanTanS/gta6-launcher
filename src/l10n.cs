@@ -179,6 +179,8 @@ static class L
         d["GitHub 发布页"] = new string[] { "GitHub 發佈頁", "GitHub releases", "Релизы GitHub", "Versions GitHub", "GitHub リリース" };
         d["最新版本下载"] = new string[] { "最新版本下載", "Latest release", "Последний релиз", "Derniere version", "最新版ダウンロード" };
         d["不再提示"] = new string[] { "不再提示", "Do not show again", "Больше не показывать", "Ne plus afficher", "今後表示しない" };
+        d["轮播"] = new string[] { "輪播", "Slideshow", "Слайд-шоу", "Diaporama", "スライドショー" };
+        d["背景"] = new string[] { "背景", "Background", "Фон", "Fond", "背景" };
         return d;
     }
 }

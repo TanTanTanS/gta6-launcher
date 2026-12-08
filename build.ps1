@@ -27,6 +27,19 @@ foreach ($k in $map.Keys) {
     $src = $src.Replace($k, $b64)
 }
 
+# 背景轮播图打包成 zip 再 base64 注入
+$bgDir = Join-Path $root 'assets\backgrounds'
+if (Test-Path $bgDir) {
+    $zipPath = Join-Path $env:TEMP ("larp-bgs-" + [guid]::NewGuid().ToString('N') + ".zip")
+    if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($bgDir, $zipPath, [IO.Compression.CompressionLevel]::NoCompression, $false)
+    $src = $src.Replace('__B64_BGS__', [Convert]::ToBase64String([IO.File]::ReadAllBytes($zipPath)))
+    Remove-Item $zipPath -Force
+} else {
+    Write-Warning 'assets/backgrounds not found - slideshow disabled'
+    $src = $src.Replace('__B64_BGS__', '')
+}
 $tmp = Join-Path $env:TEMP ("larp-launcher-build-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $tmpCs = Join-Path $tmp 'GtaLauncher.cs'

@@ -14,6 +14,8 @@ using System.Windows.Forms;
 static class LarpLauncher
 {
     static readonly string B64_BG = "__B64_BG__";
+    public static List<Image> Bgs = new List<Image>();
+    static readonly string B64_BGS = "__B64_BGS__";
     static readonly string B64_SETTINGS = "__B64_SETTINGS__";
     static readonly string B64_CONTROLS = "__B64_CONTROLS__";
     static readonly string B64_LOGO = "__B64_LOGO__";
@@ -89,6 +91,29 @@ static class LarpLauncher
         Updater.Init();
 
         try { Bg = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_BG))); } catch { }
+        try
+        {
+            byte[] zb = Convert.FromBase64String(B64_BGS);
+            using (MemoryStream zms = new MemoryStream(zb))
+            using (ZipArchive za = new ZipArchive(zms, ZipArchiveMode.Read))
+            {
+                List<ZipArchiveEntry> ent = new List<ZipArchiveEntry>();
+                foreach (ZipArchiveEntry e in za.Entries) ent.Add(e);
+                ent.Sort(delegate (ZipArchiveEntry a, ZipArchiveEntry b) { return string.Compare(a.FullName, b.FullName, StringComparison.OrdinalIgnoreCase); });
+                foreach (ZipArchiveEntry e in ent)
+                {
+                    string nm = e.FullName.ToLowerInvariant();
+                    if (!(nm.EndsWith(".jpg") || nm.EndsWith(".jpeg") || nm.EndsWith(".png"))) continue;
+                    using (Stream s = e.Open())
+                    using (MemoryStream im = new MemoryStream())
+                    {
+                        s.CopyTo(im);
+                        Bgs.Add(Image.FromStream(im));
+                    }
+                }
+            }
+        }
+        catch { }
         try { Logo = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_LOGO))); } catch { }
         HardwareInfo.Load();
         if (cfg.Notice && Dlg.InfoWithCheck(null, L.T("本软件完全免费开源。若你已向第三方付费，请向收款方或平台追讨，必要时报警。谨防上当受骗。"), "Larp Launcher"))
@@ -889,6 +914,7 @@ class LauncherConfig
     public string LarpDir = "";
     public string Lang = "zhCN";
     public bool Notice = true;
+    public string Bg = "auto";
 
     public static string FilePath { get { return Path.Combine(LarpLauncher.ExeDir, "launcher.ini"); } }
 
@@ -908,6 +934,7 @@ class LauncherConfig
                     else if (k == "larp_dir") c.LarpDir = v;
                     else if (k == "lang") c.Lang = v;
                     else if (k == "notice") c.Notice = v != "0";
+                    else if (k == "bg") c.Bg = v;
                 }
         }
         catch { }
@@ -918,7 +945,7 @@ class LauncherConfig
     {
         try
         {
-            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine, new UTF8Encoding(false));
+            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine + "bg=" + Bg + Environment.NewLine, new UTF8Encoding(false));
         }
         catch { }
     }
@@ -1437,7 +1464,7 @@ class SaveManagerForm : Form
 }
 class GtaForm : Form
 {
-    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17;
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18;
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
@@ -1454,6 +1481,9 @@ class GtaForm : Form
     bool updateAvailable;
     string updateStatus = "正在检查更新…";
     string primaryBusyText = "";
+    bool bgAuto = true;
+    int bgIndex;
+    System.Windows.Forms.Timer bgTimer;
     Rectangle drawerRect, logRect;
     LauncherConfig cfg;
 
@@ -1542,6 +1572,24 @@ class GtaForm : Form
     public GtaForm(LauncherConfig launcherCfg)
     {
         cfg = launcherCfg;
+        if (!string.IsNullOrEmpty(cfg.Bg) && cfg.Bg != "auto")
+        {
+            int bi;
+            if (int.TryParse(cfg.Bg, out bi)) { bgAuto = false; bgIndex = Math.Max(0, bi); }
+        }
+        if (LarpLauncher.Bgs.Count > 1)
+        {
+            if (bgAuto) { try { bgIndex = new Random().Next(LarpLauncher.Bgs.Count); } catch { } }
+            bgTimer = new System.Windows.Forms.Timer();
+            bgTimer.Interval = 12000;
+            bgTimer.Tick += delegate
+            {
+                if (!bgAuto || LarpLauncher.Bgs.Count < 2) return;
+                bgIndex = (bgIndex + 1) % LarpLauncher.Bgs.Count;
+                Invalidate();
+            };
+            bgTimer.Start();
+        }
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
@@ -1577,6 +1625,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "获取游戏本体", Id = ID_GAMELINK, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(476), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "存档管理", Id = ID_SAVES, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(dx, LarpLauncher.S(530), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "GitHub 发布页", Id = ID_GITHUB, Drawer = true });
+        buttons.Add(new Btn { Rect = new Rectangle(dx + LarpLauncher.S(216), LarpLauncher.S(530), LarpLauncher.S(200), LarpLauncher.S(44)), Text = "背景", Id = ID_BG, Drawer = true });
         buttons.Add(new Btn { Rect = new Rectangle(drawerRect.Right - LarpLauncher.S(120), LarpLauncher.S(26), LarpLauncher.S(88), LarpLauncher.S(36)), Text = "收起", Id = ID_SHEET, Drawer = true });
 
         logBox.Multiline = true;
@@ -1765,12 +1814,13 @@ class GtaForm : Form
         int W = ClientSize.Width, H = ClientSize.Height;
         g.Clear(Color.FromArgb(10, 10, 14));
 
-        if (LarpLauncher.Bg != null)
+        Image bgImg = CurrentBg();
+        if (bgImg != null)
         {
-            double sc = Math.Max((double)W / LarpLauncher.Bg.Width, (double)H / LarpLauncher.Bg.Height);
-            int iw = (int)(LarpLauncher.Bg.Width * sc), ih = (int)(LarpLauncher.Bg.Height * sc);
+            double sc = Math.Max((double)W / bgImg.Width, (double)H / bgImg.Height);
+            int iw = (int)(bgImg.Width * sc), ih = (int)(bgImg.Height * sc);
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.DrawImage(LarpLauncher.Bg, (W - iw) / 2, (H - ih) / 2, iw, ih);
+            g.DrawImage(bgImg, (W - iw) / 2, (H - ih) / 2, iw, ih);
         }
         using (LinearGradientBrush br = new LinearGradientBrush(new Rectangle(0, 0, Math.Max(2, W), Math.Max(2, H)),
             Color.FromArgb(225, 6, 6, 11), Color.FromArgb(0, 6, 6, 11), LinearGradientMode.Horizontal))
@@ -1950,6 +2000,31 @@ class GtaForm : Form
         RefreshUi();
         Invalidate();
     }
+    Image CurrentBg()
+    {
+        if (LarpLauncher.Bgs.Count == 0) return LarpLauncher.Bg;
+        if (bgIndex < 0 || bgIndex >= LarpLauncher.Bgs.Count) bgIndex = 0;
+        return LarpLauncher.Bgs[bgIndex];
+    }
+
+    string BgName()
+    {
+        if (LarpLauncher.Bgs.Count == 0 || bgAuto) return L.T("轮播");
+        return L.T("背景") + " " + (bgIndex + 1);
+    }
+
+    void CycleBg()
+    {
+        if (LarpLauncher.Bgs.Count == 0) return;
+        if (bgAuto) { bgAuto = false; bgIndex = 0; }
+        else
+        {
+            bgIndex++;
+            if (bgIndex >= LarpLauncher.Bgs.Count) { bgAuto = true; bgIndex = 0; }
+        }
+        if (cfg != null) { cfg.Bg = bgAuto ? "auto" : bgIndex.ToString(); cfg.Save(); }
+        Invalidate();
+    }
     void PaintButton(Graphics g, Btn b)
     {
         if (b.Id == ID_RECHECK && !HasLarp) return;
@@ -1963,6 +2038,7 @@ class GtaForm : Form
         bool asUpdate = primary && HasLarp && updateAvailable && !LarpLauncher.Busy;
         bool busyPrimary = primary && LarpLauncher.Busy && primaryBusyText.Length > 0;
         string label = b.Text;
+        if (b.Id == ID_BG) label = L.T("背景") + "：" + BgName();
         if (busyPrimary) label = L.T(primaryBusyText);
 
         if (primary)
@@ -2108,6 +2184,7 @@ class GtaForm : Form
             case ID_GITHUB:
                 try { Process.Start(new ProcessStartInfo("https://github.com/TanTanTanS/larp-launcher/releases/latest") { UseShellExecute = true }); } catch { }
                 break;
+            case ID_BG: CycleBg(); break;
             case ID_SAVES:
                 if (!HasLarp) { Dlg.Info(this, L.T("尚未安装 Larp —— 点「安装 Larp」联网安装")); break; }
                 using (SaveManagerForm sm = new SaveManagerForm(LarpLauncher.Root)) sm.ShowDialog(this);
