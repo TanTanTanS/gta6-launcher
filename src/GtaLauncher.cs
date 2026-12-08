@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.9.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.9.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.10.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.10.0")]
 
 static class LarpLauncher
 {
@@ -29,7 +29,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.9";
+    public const string LauncherVersion = "1.4.10";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -120,6 +120,17 @@ static class LarpLauncher
         catch { }
         try { Logo = Image.FromStream(new MemoryStream(Convert.FromBase64String(B64_LOGO))); } catch { }
         HardwareInfo.Load();
+        try
+        {
+            string uf = Path.Combine(ExeDir, "larp-update-error.txt");
+            if (File.Exists(uf))
+            {
+                string ut = File.ReadAllText(uf);
+                try { File.Delete(uf); } catch { }
+                Dlg.Info(null, L.T("启动器更新失败：") + "\n\n" + ut, "Larp Launcher");
+            }
+        }
+        catch { }
         if (cfg.Notice && Dlg.InfoWithCheck(null, L.T("本软件完全免费开源。若你已向第三方付费，请向收款方或平台追讨，必要时报警。谨防上当受骗。"), "Larp Launcher"))
         {
             cfg.Notice = false;
@@ -2538,22 +2549,24 @@ class GtaForm : Form
                 if (newVer == null || newVer <= curVer)
                     throw new Exception(L.T("下载到的启动器版本不正确（可能是代理缓存旧文件），已取消替换。必要时请到 Releases 手动下载。"));
                 string exe = Application.ExecutablePath;
-                string exeName = Path.GetFileName(exe);
-                string bat = Path.Combine(Path.GetTempPath(), "larp-launcher-swap-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".bat");
+                string procName = Path.GetFileNameWithoutExtension(exe);
+                string log = Path.Combine(Path.GetTempPath(), "larp_launcher_update.log");
+                string qLog = log.Replace("\x27", "\x27\x27"), qProc = procName.Replace("\x27", "\x27\x27"), qTmp = tmp.Replace("\x27", "\x27\x27"), qExe = exe.Replace("\x27", "\x27\x27");
                 StringBuilder sb = new StringBuilder();
-                sb.AppendLine("@echo off");
-                sb.AppendLine("chcp 65001 >nul");
-                sb.AppendLine(":wait");
-                sb.AppendLine("tasklist /FI \"IMAGENAME eq " + exeName + "\" 2>nul | find /I \"" + exeName + "\" >nul");
-                sb.AppendLine("if not errorlevel 1 (");
-                sb.AppendLine("  timeout /t 1 /nobreak >nul");
-                sb.AppendLine("  goto wait");
-                sb.AppendLine(")");
-                sb.AppendLine("copy /Y \"" + tmp + "\" \"" + exe + "\" >nul");
-                sb.AppendLine("start \"\" \"" + exe + "\"");
-                sb.AppendLine("del \"%~f0\"");
-                File.WriteAllText(bat, sb.ToString(), new UTF8Encoding(false));
-                Process.Start(new ProcessStartInfo("cmd.exe", "/c \"\"" + bat + "\"\"") { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden });
+                sb.AppendLine("$ErrorActionPreference='SilentlyContinue'");
+                sb.AppendLine("function W($m){ \"$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m\" | Out-File -LiteralPath '" + qLog + "' -Append -Encoding UTF8 }");
+                sb.AppendLine("W 'swap start'");
+                sb.AppendLine("Start-Sleep -Milliseconds 800");
+                sb.AppendLine("$deadline=(Get-Date).AddSeconds(60)");
+                sb.AppendLine("while((Get-Date) -lt $deadline){ $p=Get-Process -Name '" + qProc + "' -ErrorAction SilentlyContinue; if(-not $p){break}; Start-Sleep -Milliseconds 700 }");
+                sb.AppendLine("$ok=$false; $err=''");
+                sb.AppendLine("for($i=0;$i -lt 40;$i++){ try{ Copy-Item -LiteralPath '" + qTmp + "' -Destination '" + qExe + "' -Force -ErrorAction Stop; $ok=$true; break }catch{ $err=$_.Exception.Message; Start-Sleep -Milliseconds 500 } }");
+                sb.AppendLine("if($ok){ W 'copied'; try{ Start-Process -FilePath '" + qExe + "' }catch{ W ('start failed: '+$_.Exception.Message) }; W 'started'; Remove-Item -LiteralPath '" + qTmp + "' -Force }");
+                sb.AppendLine("else { W ('copy failed: '+$err); $ef=Join-Path (Split-Path -Parent '" + qExe + "') 'larp-update-error.txt'; ('更新启动器失败：'+$err) | Out-File -LiteralPath $ef -Encoding UTF8 }");
+                sb.AppendLine("Remove-Item -LiteralPath $PSCommandPath -Force");
+                string ps1 = Path.Combine(Path.GetTempPath(), "larp-launcher-swap-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".ps1");
+                File.WriteAllText(ps1, sb.ToString(), new UTF8Encoding(true));
+                Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + ps1 + "\"") { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden });
                 try { BeginInvoke((MethodInvoker)delegate { Application.Exit(); }); } catch { Environment.Exit(0); }
             }
             catch (Exception ex)
