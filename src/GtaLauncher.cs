@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.93.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.93.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.94.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.94.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.93";
+    public const string LauncherVersion = "1.4.94";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
