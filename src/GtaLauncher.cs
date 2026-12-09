@@ -14,8 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.4.94.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.94.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.6.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.6.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +32,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.4.94";
+    public const string LauncherVersion = "1.5.6";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -45,6 +45,7 @@ static class LarpLauncher
         ExeDir = Path.GetDirectoryName(Application.ExecutablePath);
         LauncherConfig cfg = LauncherConfig.Load();
     Updater.IncludeRc = cfg.IncludeRc;
+    Updater.IncludeNeo = cfg.IncludeNeo;
         L.FromTag(cfg.Lang);
         Root = SilentFindLarp(cfg);
         GameDir = SilentFindGame(cfg);
@@ -88,7 +89,8 @@ static class LarpLauncher
         {
             try
             {
-                File.WriteAllText(resultFile, "OK " + Updater.CheckLatest(Root), new UTF8Encoding(false));
+                string packedChk = cfg.IncludeNeo ? Updater.CheckLatestNeo(Root) : Updater.CheckLatest(Root);
+                File.WriteAllText(resultFile, "OK " + packedChk, new UTF8Encoding(false));
                 Environment.Exit(0);
             }
             catch (Exception ex)
@@ -251,26 +253,62 @@ static class LarpLauncher
         WriteIfMissing(Path.Combine(Root, "data", "7952987A", "controls.ini"), B64_CONTROLS);
     }
 
-    static void TryFixShaderHeap()
+    // NVIDIA's shader heap: its default 512 MiB runs out while the game creates its pipelines, and
+    // the device is removed (0x887A0005) — exactly what a forced rebuild does. `larp nv-profile`
+    // reads the driver profile, `nv-profile --mb 2048` widens it. The write needs an administrator:
+    // the launcher usually is not one, so the silent call is tried first and elevation last.
+    static string ShaderHeapMb()
     {
         try
         {
             string exe = Path.Combine(Root, "bin", "larp.exe");
-            var probe = new ProcessStartInfo(exe, "nv-profile");
-            probe.UseShellExecute = false; probe.CreateNoWindow = true;
-            probe.RedirectStandardOutput = true; probe.RedirectStandardError = true;
-            using (Process p = Process.Start(probe))
+            if (!File.Exists(exe)) return "";
+            var psi = new ProcessStartInfo(exe, "nv-profile");
+            psi.UseShellExecute = false; psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
+            using (Process p = Process.Start(psi))
             {
                 string outp = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
                 p.WaitForExit(15000);
-                if (outp.Contains("2048")) return;
+                Match m = Regex.Match(outp, @"shader heap\s+(\d+)\s*MiB");
+                return m.Success ? m.Groups[1].Value : "";
             }
-            var widen = new ProcessStartInfo(exe, "nv-profile --mb 2048");
-            widen.UseShellExecute = false; widen.CreateNoWindow = true;
-            widen.RedirectStandardOutput = true; widen.RedirectStandardError = true;
-            using (Process p = Process.Start(widen)) { p.StandardOutput.ReadToEnd(); p.WaitForExit(30000); }
         }
-        catch { }
+        catch { return ""; }
+    }
+
+    static void RunLarpQuiet(string args, int timeoutMs)
+    {
+        var psi = new ProcessStartInfo(Path.Combine(Root, "bin", "larp.exe"), args);
+        psi.UseShellExecute = false; psi.CreateNoWindow = true;
+        psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
+        using (Process p = Process.Start(psi))
+        {
+            p.StandardOutput.ReadToEnd();
+            p.StandardError.ReadToEnd();
+            p.WaitForExit(timeoutMs);
+        }
+    }
+
+    // True when the heap is at least 2048 MiB; otherwise the last value or error is in detail.
+    internal static bool EnsureShaderHeap(out string detail)
+    {
+        detail = null;
+        int mb;
+        if (int.TryParse(ShaderHeapMb(), out mb) && mb >= 2048) return true;
+        try { RunLarpQuiet("nv-profile --mb 2048", 30000); } catch { }
+        if (int.TryParse(ShaderHeapMb(), out mb) && mb >= 2048) return true;
+        try
+        {
+            var psi = new ProcessStartInfo(Path.Combine(Root, "bin", "larp.exe"), "nv-profile --mb 2048");
+            psi.UseShellExecute = true; psi.Verb = "runas"; psi.WindowStyle = ProcessWindowStyle.Hidden;
+            using (Process p = Process.Start(psi)) { if (p != null) p.WaitForExit(30000); }
+        }
+        catch (Exception ex) { detail = ex.Message; }
+        string after = ShaderHeapMb();
+        if (int.TryParse(after, out mb) && mb >= 2048) return true;
+        if (detail == null) detail = after.Length == 0 ? "nv-profile gave no value" : (after + " MiB");
+        return false;
     }
 
     static string SafeName(string entry)
@@ -443,7 +481,9 @@ class HardwareInfo
 class Updater
 {
     public static bool IncludeRc = false;
+    public static bool IncludeNeo = false;
     public static string LastRcTag = "";
+    public static string LastNeoTag = "";
     public static volatile bool CancelDownload;
     public static bool StableOnly;
     public static string[] Mirrors = new string[] { "https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/", "https://ghproxy.homeboyc.cn/", "https://gh.llkk.cc/", "https://github.moeyy.xyz/", "https://ghproxy.1888866.xyz/", "https://hub.gitmirror.com/", "https://gh-proxy.net/", "https://ghproxy.cfd/", "https://gitproxy.click/", "https://gh-proxy.llyke.com/" };
@@ -494,6 +534,57 @@ class Updater
         StableOnly = true;
         try { return FindLatestLarpAsset(kind); }
         finally { IncludeRc = old; StableOnly = oldStable; }
+    }
+
+    // One channel's package, explicitly: rcOnly=false means the official stable line only, true the
+    // -rc. line only. Handles the AMD names too (v1.3.1-amd-rc.2-windows-amd-FULL.zip), which the
+    // version-scraping helpers above do not parse.
+    public static string FindChannelAsset(string kind, bool rcOnly)
+    {
+        string used;
+        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=60&x=" + DateTime.UtcNow.Ticks, 25000, out used);
+        if (json == null) json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=60&x=" + DateTime.UtcNow.Ticks, 25000, out used);
+        if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。请稍后再试。"));
+        bool amd = AmdMode;
+        string bestTag = "", bestName = "", bestUrl = "", bestVer = "";
+        MatchCollection tm = Regex.Matches(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+        for (int i = 0; i < tm.Count; i++)
+        {
+            int end = (i + 1 < tm.Count) ? tm[i + 1].Index : json.Length;
+            string seg = json.Substring(tm[i].Index, end - tm[i].Index);
+            foreach (Match m in Regex.Matches(seg, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+            {
+                string url = m.Groups[1].Value;
+                string fn = url.Substring(url.LastIndexOf('/') + 1);
+                if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+                if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (fn.IndexOf("-windows-", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (fn.IndexOf("-arc-", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                bool isAmd = fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isAmd != amd) continue;
+                bool isRc = fn.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isRc != rcOnly) continue;
+                int a = fn.IndexOf("larp-", StringComparison.OrdinalIgnoreCase);
+                if (a < 0) continue;
+                a += 5;
+                int b = fn.IndexOf("-windows", a, StringComparison.OrdinalIgnoreCase);
+                if (b <= a) continue;
+                string tag = fn.Substring(a, b - a);           // v1.3.1-rc.2 / v1.3.0-amd
+                string disp = tag.Replace("-amd", "");          // for version comparison
+                // Only real channel tags: vX.Y[.Z][-rc.N]. Test builds (v1.3.1-rc.3-test1) and
+                // anything else a maintainer attaches must not become the update target.
+                if (!Regex.IsMatch(disp, @"^v\d+(?:\.\d+){1,3}(?:-rc\.\d+)?$", RegexOptions.IgnoreCase)) continue;
+                if (bestUrl.Length == 0 || LarpVerNewer(disp, bestVer))
+                {
+                    bestVer = disp;
+                    bestTag = tag;
+                    bestName = fn;
+                    bestUrl = url;
+                }
+            }
+        }
+        if (bestUrl.Length == 0) return null;
+        return bestTag + "|" + bestName + "|" + bestUrl;
     }
 
     static string FindLatestLarpAsset(string kind)
@@ -880,6 +971,144 @@ class Updater
     {
         string[] a = BestAmdAsset("FULL");
         return a[0] + "|" + a[2] + "|" + a[3];
+    }
+
+    // ---- LarpCity Neo ----
+    // Neo lives in its own LarpNeo\ folder (the release notes are explicit: never extract it over a
+    // Larp folder) and has FULL packages only: no UPDATE zip, so an install copies every file.
+    public static string NeoLocalVersion(string root)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(root)) return "";
+            string marker = Path.Combine(root, "neo-version.txt");
+            if (File.Exists(marker)) return File.ReadAllText(marker).Trim();
+            string b = Path.Combine(root, "BUILD.txt");
+            if (File.Exists(b))
+            {
+                Match m = Regex.Match(File.ReadAllText(b), @"neo-t\d+", RegexOptions.IgnoreCase);
+                if (m.Success) return m.Value.ToLowerInvariant();
+            }
+        }
+        catch { }
+        return "";
+    }
+
+    public static bool NeoNewer(string remote, string local)
+    {
+        Match a = Regex.Match(remote ?? "", @"neo-t(\d+)", RegexOptions.IgnoreCase);
+        Match b = Regex.Match(local ?? "", @"neo-t(\d+)", RegexOptions.IgnoreCase);
+        if (!a.Success) return false;
+        if (!b.Success) return true;
+        return int.Parse(a.Groups[1].Value) > int.Parse(b.Groups[1].Value);
+    }
+
+    public static string CheckLatestNeo(string root)
+    {
+        string used;
+        string json = TryGet("https://api.github.com/repos/larpcity/larpcity-neo/releases?per_page=20&x=" + DateTime.UtcNow.Ticks, 20000, out used);
+        if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。请稍后再试。"));
+        bool amd = AmdMode;
+        MatchCollection tm = Regex.Matches(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+        string bestTag = "", bestName = "", bestUrl = "";
+        int bestNum = -1;
+        for (int i = 0; i < tm.Count; i++)
+        {
+            string tag = tm[i].Groups[1].Value;
+            Match num = Regex.Match(tag, @"^neo-t(\d+)$", RegexOptions.IgnoreCase);
+            if (!num.Success) continue;
+            int n = int.Parse(num.Groups[1].Value);
+            int end = (i + 1 < tm.Count) ? tm[i + 1].Index : json.Length;
+            string seg = json.Substring(tm[i].Index, end - tm[i].Index);
+            foreach (Match m in Regex.Matches(seg, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+            {
+                string url = m.Groups[1].Value;
+                string fn = url.Substring(url.LastIndexOf('/') + 1);
+                if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!fn.StartsWith("larpcity-neo-", StringComparison.OrdinalIgnoreCase)) continue;
+                if (fn.IndexOf("-FULL", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                bool isAmd = fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isAmd != amd) continue;
+                if (n > bestNum) { bestNum = n; bestTag = tag; bestName = fn; bestUrl = url; }
+            }
+        }
+        LastNeoTag = bestTag;
+        if (bestUrl.Length == 0) return null;
+        return bestTag + "|" + bestName + "|" + bestUrl + "|" + NeoLocalVersion(root);
+    }
+
+    // Lays a FULL package (Neo's or the official one) over the current Larp folder: the prefix before
+    // bin/larp.exe is stripped, data/cache/logs/saves are left alone. Overwriting is what switching
+    // channels does; nothing is renamed, so Play keeps starting the same folder.
+    public static int ApplyFullZip(string zipPath, string root, out string detail)
+    {
+        detail = "";
+        if (Process.GetProcessesByName("larp").Length > 0)
+            throw new Exception(L.T("游戏正在运行，请先退出游戏再更新（bin\\larp.exe 被占用无法覆盖）。"));
+        Directory.CreateDirectory(root);
+        int n = 0;
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        // The package overwrites options.ini / controls.ini / the title's settings.ini (the language
+        // is in there). Keep them, and put them back after the files are in place.
+        string cfgBak = null;
+        try
+        {
+            cfgBak = Path.Combine(Path.GetTempPath(), "larp-cfg-" + stamp + ".zip");
+            int saved = LarpLauncher.ExportTo(cfgBak);
+            if (saved <= 0) { try { File.Delete(cfgBak); } catch { } cfgBak = null; }
+        }
+        catch { cfgBak = null; }
+        try
+        {
+        using (ZipArchive zip = ZipFile.OpenRead(zipPath))
+        {
+            // The zip wraps its files in Larp/, LarpNeo/ or a named folder that holds them; find the
+            // prefix before bin/larp.exe and strip it, so the files land in the Larp folder itself.
+            string prefix = null;
+            foreach (ZipArchiveEntry ze0 in zip.Entries)
+            {
+                string nm0 = ze0.FullName.Replace('\\', '/');
+                int at = nm0.IndexOf("bin/larp.exe", StringComparison.OrdinalIgnoreCase);
+                if (at >= 0) { prefix = nm0.Substring(0, at); break; }
+            }
+            foreach (ZipArchiveEntry ze in zip.Entries)
+            {
+                string name = ze.FullName.Replace('\\', '/');
+                if (name.Length == 0 || name.EndsWith("/")) continue;
+                if (name.StartsWith("/") || name.Contains("..") || name.Contains(":")) continue;
+                if (!string.IsNullOrEmpty(prefix) && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    name = name.Substring(prefix.Length);
+                if (name.Length == 0) continue;
+                string first = name.Split('/')[0].ToLowerInvariant();
+                if (first == "data" || first == "cache" || first == "logs" || first == "saves") continue;
+                string dst = Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar));
+                string dir = Path.GetDirectoryName(dst);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                if (File.Exists(dst))
+                {
+                    string low = name.ToLowerInvariant();
+                    if (low == "options.ini" || low == "controls.ini" || low == "game-dir.txt")
+                    {
+                        try { File.Copy(dst, dst + ".bak-" + stamp, true); } catch { }
+                    }
+                }
+                ze.ExtractToFile(dst, true);
+                n++;
+            }
+        }
+        if (!File.Exists(Path.Combine(root, "bin", "larp.exe")))
+            throw new Exception(L.T("这个 FULL 包里没有 bin\\larp.exe，可能不是完整的安装包。"));
+        detail = L.T("已覆盖 ") + n + L.T("个文件");
+        return n;
+        }
+        finally
+        {
+            if (cfgBak != null)
+            {
+                try { LarpLauncher.ImportFrom(cfgBak); } catch { }
+                try { File.Delete(cfgBak); } catch { }
+            }
+        }
     }
     public static bool Download(string url, string dest, int timeoutMs, out string err)
     {
@@ -1328,6 +1557,7 @@ class LauncherConfig
     public string SavePaths = "";
     public string DlssVersion = "";
     public bool IncludeRc = false;
+    public bool IncludeNeo = false;
 
     public static string FilePath { get { return Path.Combine(LarpLauncher.ExeDir, "launcher.ini"); } }
 
@@ -1351,6 +1581,7 @@ class LauncherConfig
                     else if (k == "save_paths") c.SavePaths = v;
                     else if (k == "dlss_version") c.DlssVersion = v;
                     else if (k == "include_rc") c.IncludeRc = v == "1";
+                    else if (k == "include_neo") c.IncludeNeo = v == "1";
                 }
         }
         catch { }
@@ -1361,7 +1592,7 @@ class LauncherConfig
     {
         try
         {
-            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine + "bg=" + Bg + Environment.NewLine + "save_paths=" + SavePaths + Environment.NewLine + "dlss_version=" + DlssVersion + Environment.NewLine + "include_rc=" + (IncludeRc ? "1" : "0") + Environment.NewLine, new UTF8Encoding(false));
+            File.WriteAllText(FilePath, "game_dir=" + GameDir + Environment.NewLine + "larp_dir=" + LarpDir + Environment.NewLine + "lang=" + Lang + Environment.NewLine + "notice=" + (Notice ? "1" : "0") + Environment.NewLine + "bg=" + Bg + Environment.NewLine + "save_paths=" + SavePaths + Environment.NewLine + "dlss_version=" + DlssVersion + Environment.NewLine + "include_rc=" + (IncludeRc ? "1" : "0") + Environment.NewLine + "include_neo=" + (IncludeNeo ? "1" : "0") + Environment.NewLine, new UTF8Encoding(false));
         }
         catch { }
     }
@@ -2402,7 +2633,7 @@ class SaveManagerForm : Form
 }
 class GtaForm : Form
 {
-    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18, ID_HOME = 19, ID_ABOUT = 20, ID_LAUNCHER_UPDATE = 21, ID_RC_TOGGLE = 22, ID_CONFIG = 23, ID_SAVES_NAV = 24, ID_TRAINER = 25, ID_ROLLBACK = 26, ID_CLEARCACHE = 27;
+    const int ID_PLAY = 1, ID_LARP = 2, ID_GAME = 3, ID_EXPORT = 4, ID_IMPORT = 5, ID_HELP = 6, ID_LOG = 7, ID_MIN = 8, ID_CLOSE = 9, ID_DRAWER = 10, ID_SHEET = 11, ID_UPDATE = 12, ID_RECHECK = 13, ID_LANG = 14, ID_GAMELINK = 15, ID_SAVES = 16, ID_GITHUB = 17, ID_BG = 18, ID_HOME = 19, ID_ABOUT = 20, ID_LAUNCHER_UPDATE = 21, ID_RC_TOGGLE = 22, ID_CONFIG = 23, ID_SAVES_NAV = 24, ID_TRAINER = 25, ID_ROLLBACK = 26, ID_CLEARCACHE = 27, ID_NEO_TOGGLE = 28;
 
     readonly List<Btn> buttons = new List<Btn>();
     readonly TextBox logBox = new TextBox();
@@ -2416,6 +2647,7 @@ class GtaForm : Form
     int navTabY, navTabH, navTabW;
     string navLangTag = "";
     bool gameRunning;
+    bool cacheWork;
     System.Windows.Forms.Timer gameTimer;
     System.Collections.Generic.List<CfgRow> cfgRows = new System.Collections.Generic.List<CfgRow>();
     string dlssShowVer = "";
@@ -2424,6 +2656,10 @@ class GtaForm : Form
     string localVer = "";
     string latestTag = "";
     string latestRcTag = "";
+    string latestNeoTag = "";
+    bool neoNeedInstall;
+    // The installed build is Neo and the switches ask for RC/stable: that switch needs a FULL zip.
+    bool switchNeedsFull;
     string updateUrl = "";
     bool updateAvailable;
     string updateStatus = "正在检查更新…";
@@ -2592,6 +2828,7 @@ class GtaForm : Form
         buttons.Add(new Btn { Text = L.T("打开"), Id = ID_GITHUB, Drawer = true, Mode = 1 });
         buttons.Add(new Btn { Text = L.T("切换"), Id = ID_BG, Drawer = true, Mode = 1 });
         buttons.Add(new Btn { Text = L.T("包含 RC 版本"), Id = ID_RC_TOGGLE, Drawer = true, Mode = 1 });
+        buttons.Add(new Btn { Text = L.T("包含 Neo 版本"), Id = ID_NEO_TOGGLE, Drawer = true, Mode = 1 });
         buttons.Add(new Btn { Text = L.T("回退"), Id = ID_ROLLBACK, Drawer = true, Mode = 1 });
         buttons.Add(new Btn { Text = L.T("清除"), Id = ID_CLEARCACHE, Drawer = true, Mode = 1 });
         int dIcon = LarpLauncher.S(36), dGap = LarpLauncher.S(14), dRight = LarpLauncher.S(30);
@@ -2633,9 +2870,10 @@ class GtaForm : Form
         launcherUpdateAvailable = false;
         if (HasLarp)
         {
-            localVer = Updater.LocalVersion(LarpLauncher.Root);
+            localVer = Updater.NeoLocalVersion(LarpLauncher.Root);
+            if (localVer.Length == 0) localVer = Updater.LocalVersion(LarpLauncher.Root);
             dlssShowVer = DlssLocalText();
-            rollbackAvailable = HasLarp && LocalLarpTag().IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0;
+            rollbackAvailable = HasLarp && (IsNeoInstalled || LocalLarpTag().IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0);
             updateAvailable = false;
             updateStatus = L.T("本地版本 ") + localVer + L.T(" · 检查更新中…");
             Thread uc = new Thread(CheckUpdatesThread);
@@ -2667,15 +2905,55 @@ class GtaForm : Form
         try
         {
             bool amd = Updater.AmdMode;
-            string packed = Updater.CheckLatest(LarpLauncher.Root);
-            string[] parts = packed.Split('|');
-            tag = parts[0]; url = parts[2]; local = parts[3];
-            string numTag = parts.Length > 4 ? parts[4] : tag;
-            newer = VersionGreater(numTag, local) || (amd && !Updater.LocalIsAmd(LarpLauncher.Root) && tag.Length > 0);
-            if (newer && url.Length > 0) st = L.T("本地版本 ") + local + L.T(" · 发现新版本 ") + tag + L.T("，可一键更新");
-            else if (newer) st = L.T("本地版本 ") + local + L.T(" · 发现 ") + tag + L.T("（无 UPDATE 包）");
-            else st = L.T("本地版本 ") + local + L.T(" · 已是最新");
-            if (amd) st += " (AMD)";
+            switchNeedsFull = false;
+            // Both channels are probed every time: the switches choose the target channel, the
+            // files say what is actually installed, and the package kind follows from the two.
+            string packedOfficial = null, packedNeo = null;
+            try { packedOfficial = Updater.CheckLatest(LarpLauncher.Root); } catch { }
+            try { packedNeo = Updater.CheckLatestNeo(LarpLauncher.Root); } catch { }
+            string cur = InstalledChannel(), tgt = SelectedChannel();
+            if (tgt == "neo")
+            {
+                if (packedNeo == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。请稍后再试。"));
+                string[] np = packedNeo.Split('|');
+                tag = np[0]; url = np[2]; local = np[3];
+                neoNeedInstall = local.Length == 0;
+                newer = neoNeedInstall || Updater.NeoNewer(tag, local);
+                if (newer && url.Length > 0)
+                    st = neoNeedInstall ? (L.T("未安装 LarpNeo，可一键安装 ") + tag) : (L.T("本地 Neo 版本 ") + local + L.T(" · 发现新版本 ") + tag + L.T("，可一键更新"));
+                else st = L.T("本地 Neo 版本 ") + (local.Length > 0 ? local : tag) + L.T(" · 已是最新");
+            }
+            else if (cur == "neo")
+            {
+                // Leaving Neo for RC or stable: only that channel's FULL package can replace it.
+                bool toRc = (tgt == "rc");
+                string full = Updater.FindChannelAsset("FULL", toRc);
+                if (full == null) throw new Exception(L.T("没有找到该通道的全量包。"));
+                string[] fp = full.Split('|');
+                tag = fp[0]; url = fp[2]; local = Updater.NeoLocalVersion(LarpLauncher.Root);
+                switchNeedsFull = true;
+                newer = true;
+                neoNeedInstall = false;
+                st = L.T("当前为 Neo 版本，切换到 ") + (toRc ? L.T("RC 测试版") : L.T("正式版")) + "：" + tag;
+            }
+            else
+            {
+                // RC <-> stable, or a newer build on the same channel: an UPDATE zip is enough.
+                bool toRc = (tgt == "rc");
+                string upd = Updater.FindChannelAsset("UPDATE", toRc);
+                if (upd == null) throw new Exception(L.T("没有找到该通道的更新包。"));
+                string[] parts = upd.Split('|');
+                tag = parts[0]; url = parts[2]; local = Updater.LocalVersion(LarpLauncher.Root);
+                neoNeedInstall = false;
+                bool switching = (cur != tgt);
+                newer = switching || VersionGreater(tag, local) || (amd && !Updater.LocalIsAmd(LarpLauncher.Root) && tag.Length > 0);
+                if (switching && url.Length > 0)
+                    st = L.T("切换到 ") + (toRc ? L.T("RC 测试版") : L.T("正式版")) + "：" + tag;
+                else if (newer && url.Length > 0) st = L.T("本地版本 ") + local + L.T(" · 发现新版本 ") + tag + L.T("，可一键更新");
+                else if (newer) st = L.T("本地版本 ") + local + L.T(" · 发现 ") + tag + L.T("（无 UPDATE 包）");
+                else st = L.T("本地版本 ") + local + L.T(" · 已是最新");
+                if (amd) st += " (AMD)";
+            }
             // DLSS（NVIDIA Streamline）检查
             if (Updater.IsLarpDir(LarpLauncher.Root))
             {
@@ -2749,6 +3027,7 @@ class GtaForm : Form
                 launcherUpdateAvailable = launcherUpd;
                 launcherLatestTag = lTag;
             latestRcTag = Updater.LastRcTag;
+                latestNeoTag = Updater.LastNeoTag;
                 launcherLatestUrl = lUrl;
                 if (autoLauncherAfterCheck)
                 {
@@ -2778,8 +3057,51 @@ class GtaForm : Form
         t.Start();
     }
 
+    // Neo is installed by overwriting the Larp folder with its FULL package; the rollback row puts
+    // the official FULL package back over the same folder. neo-version.txt marks the folder as Neo.
+    bool IsNeoInstalled
+    {
+        get { return Updater.NeoLocalVersion(LarpLauncher.Root).Length > 0; }
+    }
+
+    // What is actually in the Larp folder, read from the files (not from the switches).
+    string InstalledChannel()
+    {
+        if (!HasLarp) return "none";
+        if (Updater.NeoLocalVersion(LarpLauncher.Root).Length > 0) return "neo";
+        if (LocalLarpTag().IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0) return "rc";
+        return "stable";
+    }
+
+    // What the two switches ask for. RC and Neo are exclusive, so this is a single choice.
+    string SelectedChannel()
+    {
+        if (cfg != null && cfg.IncludeNeo) return "neo";
+        if (cfg != null && cfg.IncludeRc) return "rc";
+        return "stable";
+    }
+
     void StartUpdate()
     {
+        if (Updater.IncludeNeo)
+        {
+            if (!string.IsNullOrEmpty(latestTag) && latestTag.StartsWith("neo-", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!Dlg.Confirm(this, L.T("RC 是预发布测试版，功能基本完成但不保证稳定。风险：可能崩溃或闪退；存档与缓存兼容性可能与正式版不同；官方可能随时更新或撤回该版本。确定要安装吗？"), L.T("安装 RC 版本？"))) return;
+            }
+            StartNeoInstall(latestTag, updateUrl);
+            return;
+        }
+        if (switchNeedsFull)
+        {
+            StartFullSwitch();
+            return;
+        }
+        if (IsNeoInstalled)
+        {
+            Dlg.Info(this, L.T("当前 Larp 目录是 LarpNeo，先点「回退到稳定版本」再更新正式版。"));
+            return;
+        }
         if (!string.IsNullOrEmpty(latestTag) && latestTag.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0)
         {
             if (!Dlg.Confirm(this, L.T("RC 是预发布测试版，功能基本完成但不保证稳定。风险：可能崩溃或闪退；存档与缓存兼容性可能与正式版不同；官方可能随时更新或撤回该版本。确定要安装吗？"), L.T("安装 RC 版本？"))) return;
@@ -2815,7 +3137,7 @@ class GtaForm : Form
                 {
                     localVer = Updater.LocalVersion(LarpLauncher.Root);
             dlssShowVer = DlssLocalText();
-            rollbackAvailable = HasLarp && LocalLarpTag().IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0;
+            rollbackAvailable = HasLarp && (IsNeoInstalled || LocalLarpTag().IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0);
                     updateAvailable = false;
                     primaryBusyText = "";
                     LarpLauncher.Busy = false;
@@ -2856,6 +3178,234 @@ class GtaForm : Form
         t.IsBackground = true;
         t.Start();
     }
+    // Leaving Neo: overwrite it with the chosen channel's FULL package (RC or stable) and drop the
+    // Neo marker, so the folder is that channel's install again.
+    void StartFullSwitch()
+    {
+        bool toRc = (SelectedChannel() == "rc");
+        if (!Dlg.Confirm(this, L.T("将用") + (toRc ? L.T(" RC 全量包") : L.T("正式版全量包")) + L.T("覆盖当前 Neo 安装，存档与缓存保留。继续吗？"), L.T("切换版本？"))) return;
+        if (Process.GetProcessesByName("larp").Length > 0) { Dlg.Info(this, L.T("游戏正在运行，请先退出游戏再更新。")); return; }
+        string tag = latestTag, url = updateUrl;
+        if (string.IsNullOrEmpty(url)) { Dlg.Info(this, L.T("还没有可用的安装包，请先点右上角刷新检查更新。")); return; }
+        LarpLauncher.Busy = true;
+        primaryBusyText = L.T("正在切换版本…");
+        updateStatus = L.T("正在下载 ") + tag + " …";
+        Invalidate();
+        Thread t = new Thread(delegate ()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "larp-switch-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".zip");
+            try
+            {
+                Updater.DownloadWithProgress(url, tmp, 900000, delegate (long got, long total)
+                {
+                    try
+                    {
+                        string pct = total > 0 ? " " + (got * 100 / total) + "%" : " " + Math.Round(got / 1048576.0, 1) + " MB";
+                        BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 ") + tag + "…" + pct; Invalidate(); });
+                    }
+                    catch { }
+                });
+                string detail;
+                Updater.ApplyFullZip(tmp, LarpLauncher.Root, out detail);
+                try { File.Delete(Path.Combine(LarpLauncher.Root, "neo-version.txt")); } catch { }
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    cfg.IncludeNeo = false;
+                    Updater.IncludeNeo = false;
+                    cfg.Save();
+                    switchNeedsFull = false;
+                    updateAvailable = false;
+                    localVer = Updater.LocalVersion(LarpLauncher.Root);
+                    primaryBusyText = "";
+                    LarpLauncher.Busy = false;
+                    updateStatus = L.T("已切换到 ") + (toRc ? L.T("RC 测试版") : L.T("正式版")) + " " + tag;
+                    Log(L.T("已切换到 ") + tag + "：" + detail);
+                    Invalidate();
+                });
+            }
+            catch (Exception ex)
+            {
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    primaryBusyText = "";
+                    LarpLauncher.Busy = false;
+                    updateStatus = L.T("更新失败：") + ex.Message;
+                    Invalidate();
+                    Dlg.Info(this, L.T("更新失败：") + ex.Message);
+                });
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+
+    // Neo ships the translations inside larp.exe but starts on English/auto; the layer picks its
+    // display language from settings.ini, which the official installs write as zh-CN. A fresh Neo
+    // install has no such file, so write the launcher's own language into it (only when missing or
+    // left at `default`; a chosen language is never overridden).
+    void EnsureNeoLanguage()
+    {
+        try
+        {
+            string lang = L.Tag == "zhCN" ? "zh-CN" : (L.Tag == "zhTW" ? "zh-TW" : (L.Tag == "en" ? "en" : null));
+            if (lang == null) return;
+            string dir = LarpCfg.DataDir(LarpLauncher.Root);
+            if (dir == null)
+            {
+                dir = Path.Combine(LarpLauncher.Root, "data", "7952987A");
+                Directory.CreateDirectory(dir);
+            }
+            string f = Path.Combine(dir, "settings.ini");
+            if (!File.Exists(f))
+            {
+                File.WriteAllText(f, "[picture]\r\nlanguage = " + lang + "\r\n", new UTF8Encoding(false));
+                return;
+            }
+            string txt = File.ReadAllText(f);
+            Match m = Regex.Match(txt, @"(?m)^[ \t]*language[ \t]*=[ \t]*(\S+)[ \t]*$");
+            if (!m.Success)
+            {
+                txt = txt.IndexOf("[picture]", StringComparison.OrdinalIgnoreCase) >= 0
+                    ? Regex.Replace(txt, @"(?i)\[picture\]", "[picture]\r\nlanguage = " + lang, RegexOptions.None)
+                    : "[picture]\r\nlanguage = " + lang + "\r\n" + txt;
+            }
+            else if (string.Equals(m.Groups[1].Value, "default", StringComparison.OrdinalIgnoreCase))
+            {
+                txt = Regex.Replace(txt, @"(?m)^[ \t]*language[ \t]*=[ \t]*default[ \t]*$", "language = " + lang);
+            }
+            else return;
+            File.WriteAllText(f, txt, new UTF8Encoding(false));
+        }
+        catch { }
+    }
+
+    void StartNeoInstall(string tag, string url)
+    {
+        if (string.IsNullOrEmpty(url)) { Dlg.Info(this, L.T("还没有可用的 LarpNeo 安装包，请先点右上角刷新检查更新。")); return; }
+        if (LarpLauncher.Root == null) { Dlg.Info(this, L.T("尚未安装 Larp —— 点「安装 Larp」联网安装")); return; }
+        if (Process.GetProcessesByName("larp").Length > 0) { Dlg.Info(this, L.T("游戏正在运行，请先退出游戏再更新。")); return; }
+        LarpLauncher.Busy = true;
+        primaryBusyText = L.T("正在安装 LarpNeo…");
+        updateStatus = L.T("正在下载 ") + tag + " …";
+        Invalidate();
+        Thread t = new Thread(delegate ()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "larpneo-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".zip");
+            try
+            {
+                Updater.DownloadWithProgress(url, tmp, 900000, delegate (long got, long total)
+                {
+                    try
+                    {
+                        string pct = total > 0 ? " " + (got * 100 / total) + "%" : " " + Math.Round(got / 1048576.0, 1) + " MB";
+                        BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 ") + tag + "…" + pct; Invalidate(); });
+                    }
+                    catch { }
+                });
+                BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在安装 LarpNeo…"); Invalidate(); });
+                string detail;
+                Updater.ApplyFullZip(tmp, LarpLauncher.Root, out detail);
+                try { File.WriteAllText(Path.Combine(LarpLauncher.Root, "neo-version.txt"), tag, new UTF8Encoding(false)); } catch { }
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    cfg.IncludeNeo = true;
+                    Updater.IncludeNeo = true;
+                    cfg.Save();
+                    EnsureNeoLanguage();
+                    localVer = Updater.NeoLocalVersion(LarpLauncher.Root);
+                    neoNeedInstall = false;
+                    updateAvailable = false;
+                    rollbackAvailable = true;
+                    primaryBusyText = "";
+                    LarpLauncher.Busy = false;
+                    updateStatus = L.T("已更新到 ") + tag + L.T("，重启游戏生效");
+                    Log(L.T("已更新到 ") + tag + "：" + detail);
+                    Invalidate();
+                });
+            }
+            catch (Exception ex)
+            {
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    primaryBusyText = "";
+                    LarpLauncher.Busy = false;
+                    updateStatus = L.T("更新失败：") + ex.Message;
+                    Invalidate();
+                    Dlg.Info(this, L.T("更新失败：") + ex.Message);
+                });
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+
+    // Back to the official build: the latest official FULL package is laid over the same folder the
+    // Neo files went into, so what is left is a clean official install (data and cache stay).
+    void StartStableRollback()
+    {
+        if (LarpLauncher.Root == null) { Dlg.Info(this, L.T("尚未安装 Larp —— 点「安装 Larp」联网安装")); return; }
+        if (Process.GetProcessesByName("larp").Length > 0) { Dlg.Info(this, L.T("游戏正在运行，请先退出游戏再更新。")); return; }
+        LarpLauncher.Busy = true;
+        primaryBusyText = L.T("正在安装正式版…");
+        updateStatus = L.T("正在检查正式版…");
+        Invalidate();
+        Thread t = new Thread(delegate ()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "larp-stable-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".zip");
+            try
+            {
+                string packed = Updater.CheckLatestFull();
+                string[] p = packed.Split('|');
+                string tag = p[0], url = p.Length > 2 ? p[2] : "";
+                if (url.Length == 0) throw new Exception(L.T("没有找到正式版更新包。"));
+                BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 ") + tag + " …"; Invalidate(); });
+                Updater.DownloadWithProgress(url, tmp, 900000, delegate (long got, long total)
+                {
+                    try
+                    {
+                        string pct = total > 0 ? " " + (got * 100 / total) + "%" : " " + Math.Round(got / 1048576.0, 1) + " MB";
+                        BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在下载 ") + tag + "…" + pct; Invalidate(); });
+                    }
+                    catch { }
+                });
+                BeginInvoke((MethodInvoker)delegate { updateStatus = L.T("正在安装正式版…"); Invalidate(); });
+                string detail;
+                Updater.ApplyFullZip(tmp, LarpLauncher.Root, out detail);
+                try { File.Delete(Path.Combine(LarpLauncher.Root, "neo-version.txt")); } catch { }
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    cfg.IncludeNeo = false;
+                    Updater.IncludeNeo = false;
+                    cfg.Save();
+                    primaryBusyText = "";
+                    LarpLauncher.Busy = false;
+                    updateStatus = L.T("已回退到正式版，点开始游戏即可。");
+                    RefreshUi();
+                    Dlg.Info(this, L.T("已回退到正式版，点开始游戏即可。"));
+                });
+            }
+            catch (Exception ex)
+            {
+                try { File.Delete(tmp); } catch { }
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    primaryBusyText = "";
+                    LarpLauncher.Busy = false;
+                    updateStatus = L.T("更新失败：") + ex.Message;
+                    Invalidate();
+                    Dlg.Info(this, L.T("更新失败：") + ex.Message);
+                });
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+
     void StartDlssInstall()
     {
         if (LarpLauncher.Busy) return;
@@ -3097,7 +3647,13 @@ class GtaForm : Form
             TextRenderer.DrawText(g, L.T("已设置游戏，但没有 Larp —— 点左下角「安装 Larp」联网安装，或在设置里选择已有目录"), new Font("Microsoft YaHei UI", 9.5f), new Point(LarpLauncher.S(40), H - LarpLauncher.S(240)), Color.FromArgb(255, 196, 90));
 
         // 状态（左下按钮上方）
-        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(40), H - LarpLauncher.S(132), LarpLauncher.S(900), LarpLauncher.S(24)), updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        Btn playBtn = BtnById(ID_PLAY);
+        int statusTop = (playBtn != null && playBtn.Rect.Height > 0)
+            ? playBtn.Rect.Top - LarpLauncher.S(30)
+            : H - LarpLauncher.S(132);
+        int statusRight = drawerRect.X > 0 ? drawerRect.X : W;
+        int statusW = Math.Max(LarpLauncher.S(240), statusRight - LarpLauncher.S(40) - LarpLauncher.S(24));
+        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(40), statusTop, statusW, LarpLauncher.S(24)), updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
         // 底部提示（右下角）
         string hint = L.T("F10 游戏内菜单 · F9 帧率面板");
@@ -3125,21 +3681,22 @@ class GtaForm : Form
         }
         else
         {
-            titles = new string[] { L.T("语言"), L.T("包含 RC 版本"), L.T("LARP 目录"), L.T("游戏目录"), L.T("离线更新包"),
-                L.T("使用说明"), L.T("获取游戏本体"), L.T("GitHub 发布页"), L.T("背景"), L.T("重新编译管线与纹理"),
+            titles = new string[] { L.T("语言"), L.T("包含 RC 版本"), L.T("包含 Neo 版本"), L.T("LARP 目录"), L.T("游戏目录"), L.T("离线更新包"),
+                L.T("使用说明"), L.T("获取游戏本体"), L.T("GitHub 发布页"), L.T("背景"), L.T("重新编译管线"),
                 L.T("当前 Larp 版本"), L.T("启动器版本"), L.T("DLSS 版本") };
-            subs = new string[] { L.T("界面显示语言"), L.T("检测 Pre-release / RC 版本"), LarpLauncher.Root,
+            subs = new string[] { L.T("界面显示语言"), L.T("检测 Pre-release / RC 版本"), L.T("检测 LarpCity Neo 测试版本"), LarpLauncher.Root,
                 LarpLauncher.GameDir == null ? L.T("（未指定，点右侧选择）") : LarpLauncher.GameDir,
                 L.T("手动选择 UPDATE / DLSS 包"), L.T("帮助与快捷键"), L.T("夸克网盘＋提取码 37LA"),
-                L.T("打开最新发行版页面"), L.T("选择背景壁纸"), L.T("清除 Larp 缓存，下次启动重新编译"),
+                L.T("打开最新发行版页面"), L.T("选择背景壁纸"), L.T("清除管线缓存，下次启动重新编译"),
                 L.T("已安装的 Larp 版本"), L.T("当前启动器版本"), L.T("bin\\dlss 中的 DLSS 版本") };
             if (latestRcTag.Length > 0) subs[1] = subs[1] + " · " + L.T("可获取") + " " + latestRcTag;
+            if (latestNeoTag.Length > 0) subs[2] = subs[2] + " · " + L.T("可获取") + " " + latestNeoTag;
             if (rollbackAvailable)
             {
                 System.Collections.Generic.List<string> tl = new System.Collections.Generic.List<string>(titles);
                 System.Collections.Generic.List<string> sl = new System.Collections.Generic.List<string>(subs);
-                tl.Insert(13, L.T("回退到稳定版本"));
-                sl.Insert(13, L.T("当前为 RC 测试版，可重新安装最新正式版"));
+                tl.Insert(14, L.T("回退到稳定版本"));
+                sl.Insert(14, IsNeoInstalled ? L.T("当前为 Neo 测试版，可回退到正式版") : L.T("当前为 RC 测试版，可重新安装最新正式版"));
                 titles = tl.ToArray();
                 subs = sl.ToArray();
             }
@@ -3153,10 +3710,10 @@ class GtaForm : Form
             if (ri > 0) { using (Pen dp = new Pen(Color.FromArgb(34, 255, 255, 255), 1f)) g.DrawLine(dp, dx, ry, listRight, ry); }
             TextRenderer.DrawText(g, titles[ri], new Font("Microsoft YaHei UI", 12f), new Point(dx, ry + LarpLauncher.S(9)), Color.White);
             TextRenderer.DrawText(g, subs[ri], new Font("Microsoft YaHei UI", 9.5f), new Rectangle(dx, ry + LarpLauncher.S(37), LarpLauncher.S(300), LarpLauncher.S(20)), Color.FromArgb(170, 185, 190, 205), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            if (drawerMode == 1 && ri >= 10 && ri <= 12)
+            if (drawerMode == 1 && ri >= 11 && ri <= 13)
             {
-                string infoVal = (ri == 10) ? (string.IsNullOrEmpty(localVer) ? L.T("未知") : (localVer.StartsWith("v") ? localVer : "v" + localVer))
-                    : (ri == 11 ? "v" + LarpLauncher.LauncherVersion : (string.IsNullOrEmpty(dlssShowVer) ? L.T("未知") : dlssShowVer));
+                string infoVal = (ri == 11) ? (string.IsNullOrEmpty(localVer) ? L.T("未知") : (IsNeoInstalled ? ("LarpCity Neo " + localVer) : (localVer.StartsWith("v") ? localVer : "v" + localVer)))
+                    : (ri == 12 ? "v" + LarpLauncher.LauncherVersion : (string.IsNullOrEmpty(dlssShowVer) ? L.T("未知") : dlssShowVer));
                 TextRenderer.DrawText(g, infoVal, new Font("Microsoft YaHei UI", 11f), new Rectangle(drawerRect.Right - LarpLauncher.S(48) - LarpLauncher.S(220), ry + LarpLauncher.S(10), LarpLauncher.S(210), LarpLauncher.S(34)), Color.FromArgb(235, 240, 242, 248), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
             }
         }
@@ -3337,13 +3894,14 @@ class GtaForm : Form
         if (busyPrimary) label = L.T("停止更新");
         if (primary && !LarpLauncher.Busy && gameRunning) label = L.T("停止游戏");
 
-        if (b.Id == ID_RC_TOGGLE)
+        if (b.Id == ID_RC_TOGGLE || b.Id == ID_NEO_TOGGLE)
         {
+            bool on = b.Id == ID_RC_TOGGLE ? Updater.IncludeRc : Updater.IncludeNeo;
             int swW = LarpLauncher.S(46), swH = LarpLauncher.S(24);
             Rectangle sw = new Rectangle(r.Right - swW, r.Y + (r.Height - swH) / 2, swW, swH);
-            FillRound(g, sw, swH / 2, Updater.IncludeRc ? Color.FromArgb(255, 45, 111) : Color.FromArgb(74, 76, 92));
+            FillRound(g, sw, swH / 2, on ? Color.FromArgb(255, 45, 111) : Color.FromArgb(74, 76, 92));
             int knob = swH - LarpLauncher.S(6);
-            int kx = Updater.IncludeRc ? sw.Right - LarpLauncher.S(3) - knob : sw.Left + LarpLauncher.S(3);
+            int kx = on ? sw.Right - LarpLauncher.S(3) - knob : sw.Left + LarpLauncher.S(3);
             using (SolidBrush kb = new SolidBrush(Color.White))
                 g.FillEllipse(kb, new Rectangle(kx, sw.Y + LarpLauncher.S(3), knob, knob));
             return;
@@ -3391,6 +3949,8 @@ class GtaForm : Form
         {
             if (needConfig) label = L.T("配置游戏");
             else if (needInstall) label = L.T("安装 Larp");
+            else if (neoNeedInstall) label = L.T("安装 LarpNeo");
+            else if (switchNeedsFull) label = L.T("切换到 ") + latestTag;
             else if (asUpdate) label = L.T(L.T("更新到 ")) + latestTag;
             else if (dlssAction) label = dlssNeedInstall ? L.T("安装 DLSS") : L.T("更新 DLSS");
         }
@@ -3453,7 +4013,7 @@ class GtaForm : Form
     int RowTop { get { return LarpLauncher.S(146); } }
     int RowH { get { return LarpLauncher.S(64); } }
 
-    int ModeRowCount { get { return drawerMode == 0 ? 2 + cfgRows.Count : (rollbackAvailable ? 14 : 13); } }
+    int ModeRowCount { get { return drawerMode == 0 ? 2 + cfgRows.Count : (rollbackAvailable ? 15 : 14); } }
 
     string LocalLarpTag()
     {
@@ -3491,6 +4051,16 @@ class GtaForm : Form
         string set = System.IO.Path.Combine(dd, "settings.ini");
         string menu = System.IO.Path.Combine(dd, "menu_style.ini");
         AddCfgRow(set, "分辨率", "输出分辨率（下次启动生效）", "resolution", "default|3840x2160|3440x1440|2560x1440|1920x1080|1664x936|1280x720");
+        AddCfgRow(set, "第一人称视角", "步行/驾驶第一人称（仅 1.0.2.1）", "first_person", "default|off|on");
+        if (System.IO.File.Exists(menu))
+        {
+            // Larp's own default for this menu is the classic text panel; this launcher's default is
+            // the new style, so write it once when the game has not chosen a style yet.
+            string curStyle = LarpCfg.ReadValue(menu, "style");
+            if (curStyle == null || string.Equals(curStyle, "default", StringComparison.OrdinalIgnoreCase))
+                LarpCfg.WriteValue(menu, "style", "new");
+            AddCfgRow(menu, "菜单样式", "菜单外观：新样式或经典", "style", "new|classic");
+        }
         AddCfgRow(set, "帧率上限", "帧间隔与游戏时钟上限（立即生效）", "frame_rate", "default|30|40|60");
         AddCfgRow(set, "垂直同步间隔", "画面刷新次数（立即生效）", "sync_interval", "default|1|2|3|4");
         AddCfgRow(set, "超分辨率", "DLSS / FSR / DittoSR（立即生效）", "upscaler", "default|off|dlss|fsr|dittosr");
@@ -3519,6 +4089,21 @@ class GtaForm : Form
 
     string CfgDisplay(CfgRow r)
     {
+        if (r.Key == "style")
+        {
+            string v = r.Values[r.Index];
+            if (v == "new") return L.T("新");
+            if (v == "classic") return L.T("经典");
+        }
+        if (r.Key == "first_person")
+        {
+            string v = r.Values[r.Index];
+            // The layer's own default for this title is off; show it the way the game's F10 help
+            // does: 默认（Larp）：关.
+            if (v == "default") return L.T("默认（Larp）：关");
+            if (v == "off") return L.T("关");
+            if (v == "on") return L.T("开");
+        }
         if (r.Key == "display_mode")
         {
             string v = r.Values[r.Index];
@@ -3545,15 +4130,38 @@ class GtaForm : Form
         Invalidate();
     }
 
+    // Smallest of the sizes that still fits; the row is expected to hold long Russian/French/...
+    // labels without running into the value on its right.
+    static Font FitFont(string text, int maxWidth, float start, float min)
+    {
+        float size = start;
+        while (size > min)
+        {
+            Font f = new Font("Microsoft YaHei UI", size);
+            if (TextRenderer.MeasureText(text, f).Width <= maxWidth) return f;
+            f.Dispose();
+            size -= 0.5f;
+        }
+        return new Font("Microsoft YaHei UI", min);
+    }
+
     void DrawCfgRow(Graphics g, CfgRow r, int ry)
     {
         int listRight = drawerRect.Right - LarpLauncher.S(32);
         int dx = drawerRect.X + LarpLauncher.S(32);
         using (Pen dp = new Pen(Color.FromArgb(34, 255, 255, 255), 1f)) g.DrawLine(dp, dx, ry, listRight, ry);
-        TextRenderer.DrawText(g, r.Title, new Font("Microsoft YaHei UI", 12f), new Point(dx, ry + LarpLauncher.S(9)), Color.White);
-        TextRenderer.DrawText(g, r.Sub, new Font("Microsoft YaHei UI", 9.5f), new Rectangle(dx, ry + LarpLauncher.S(37), LarpLauncher.S(280), LarpLauncher.S(20)), Color.FromArgb(170, 185, 190, 205), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        // The value sits right-aligned in its own column, left of the < > buttons; the title gets
+        // whatever is left and shrinks to fit, so no language can overlap the other column.
+        int valRight = drawerRect.Right - LarpLauncher.S(48) - LarpLauncher.S(40) - LarpLauncher.S(52);
+        int valW = LarpLauncher.S(200);
+        Rectangle valRect = new Rectangle(valRight - valW, ry + LarpLauncher.S(10), valW, LarpLauncher.S(34));
+        int titleW = Math.Max(LarpLauncher.S(80), valRect.X - dx - LarpLauncher.S(14));
         string val = CfgDisplay(r) + "   " + (r.Index + 1) + " / " + r.Values.Length;
-        TextRenderer.DrawText(g, val, new Font("Microsoft YaHei UI", 11f), new Rectangle(drawerRect.Right - LarpLauncher.S(48) - LarpLauncher.S(40) - LarpLauncher.S(52) - LarpLauncher.S(226), ry + LarpLauncher.S(10), LarpLauncher.S(220), LarpLauncher.S(34)), Color.White, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        using (Font tf = FitFont(r.Title, titleW, 12f, 9f))
+            TextRenderer.DrawText(g, r.Title, tf, new Rectangle(dx, ry + LarpLauncher.S(9), titleW, LarpLauncher.S(26)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(g, r.Sub, new Font("Microsoft YaHei UI", 9.5f), new Rectangle(dx, ry + LarpLauncher.S(37), titleW, LarpLauncher.S(20)), Color.FromArgb(170, 185, 190, 205), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        using (Font vf = FitFont(val, valRect.Width, 11f, 8.5f))
+            TextRenderer.DrawText(g, val, vf, valRect, Color.White, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         TextRenderer.DrawText(g, "‹", new Font("Microsoft YaHei UI", 17f), CfgPrevRect(ry), Color.FromArgb(235, 240, 242, 248), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         TextRenderer.DrawText(g, "›", new Font("Microsoft YaHei UI", 17f), CfgNextRect(ry), Color.FromArgb(235, 240, 242, 248), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
@@ -3643,7 +4251,7 @@ class GtaForm : Form
             else if (b.Id == ID_GAMELINK || b.Id == ID_GITHUB) b.Text = L.T("打开");
             else if (b.Id == ID_BG) b.Text = L.T("切换");
             else if (b.Id == ID_ROLLBACK) b.Text = L.T("回退");
-            else if (b.Id == ID_CLEARCACHE) b.Text = L.T("清除");
+            else if (b.Id == ID_CLEARCACHE) b.Text = cacheWork ? L.T("清除中…") : L.T("清除");
         }
     }
 
@@ -3661,7 +4269,7 @@ class GtaForm : Form
         int[] ids = drawerMode == 0
             ? new int[] { ID_EXPORT, ID_IMPORT }
             : new int[] { ID_LARP, ID_GAME, ID_UPDATE, ID_HELP, ID_GAMELINK, ID_GITHUB, ID_BG, ID_CLEARCACHE };
-        int[] rowIdx = drawerMode == 0 ? new int[] { 0, 1 } : new int[] { 2, 3, 4, 5, 6, 7, 8, 9 };
+        int[] rowIdx = drawerMode == 0 ? new int[] { 0, 1 } : new int[] { 3, 4, 5, 6, 7, 8, 9, 10 };
         for (int i = 0; i < ids.Length; i++)
         {
             Btn b = BtnById(ids[i]);
@@ -3671,8 +4279,10 @@ class GtaForm : Form
         }
         Btn rc = BtnById(ID_RC_TOGGLE);
         if (rc != null) rc.Rect = drawerMode == 1 ? new Rectangle(drawerRect.X + LarpLauncher.S(32), rowTop - scrollOffset + rowH * 1 + LarpLauncher.S(10), listRight - drawerRect.X - LarpLauncher.S(64), LarpLauncher.S(44)) : new Rectangle(0, 0, 0, 0);
+        Btn neo = BtnById(ID_NEO_TOGGLE);
+        if (neo != null) neo.Rect = drawerMode == 1 ? new Rectangle(drawerRect.X + LarpLauncher.S(32), rowTop - scrollOffset + rowH * 2 + LarpLauncher.S(10), listRight - drawerRect.X - LarpLauncher.S(64), LarpLauncher.S(44)) : new Rectangle(0, 0, 0, 0);
         Btn rb = BtnById(ID_ROLLBACK);
-        if (rb != null) { int rbw = Math.Max(ctrlW, TextRenderer.MeasureText(rb.Text, new Font("Microsoft YaHei UI", 10f)).Width + LarpLauncher.S(30)); rb.Rect = (drawerMode == 1 && rollbackAvailable) ? new Rectangle(listRight - rbw, rowTop - scrollOffset + rowH * 13 + (rowH - ctrlH) / 2, rbw, ctrlH) : new Rectangle(0, 0, 0, 0); }
+        if (rb != null) { int rbw = Math.Max(ctrlW, TextRenderer.MeasureText(rb.Text, new Font("Microsoft YaHei UI", 10f)).Width + LarpLauncher.S(30)); rb.Rect = (drawerMode == 1 && rollbackAvailable) ? new Rectangle(listRight - rbw, rowTop - scrollOffset + rowH * 14 + (rowH - ctrlH) / 2, rbw, ctrlH) : new Rectangle(0, 0, 0, 0); }
         langRect = drawerMode == 1 ? new Rectangle(listRight - LarpLauncher.S(200), rowTop - scrollOffset + rowH * 0 + (rowH - LarpLauncher.S(36)) / 2, LarpLauncher.S(200), LarpLauncher.S(36)) : new Rectangle(0, 0, 0, 0);
         langListRect = new Rectangle(langRect.X, langRect.Bottom + LarpLauncher.S(6), langRect.Width, langItemH * 6);
         if (langRect.Y < RowTop) { langRect = Rectangle.Empty; langListRect = Rectangle.Empty; langOpen = false; }
@@ -3709,6 +4319,16 @@ class GtaForm : Form
         scrollOffset += dy;
         LayoutRows();
         Invalidate();
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        // The window is borderless, but keep the one rect the footer text is placed against in step
+        // with the client area, so the status line can never end up under the Play button.
+        Btn play = BtnById(ID_PLAY);
+        if (play != null && ClientSize.Height > 0)
+            play.Rect = new Rectangle(LarpLauncher.S(40), ClientSize.Height - LarpLauncher.S(106), LarpLauncher.S(336), LarpLauncher.S(70));
     }
 
     protected override void OnMouseWheel(MouseEventArgs e)
@@ -3846,6 +4466,7 @@ class GtaForm : Form
         switch (id)
         {
             case ID_PLAY:
+                if (cacheWork) { Dlg.Info(this, L.T("正在清除管线缓存，请稍候。")); break; }
                 if (GameRunningNow()) { if (Dlg.Confirm(this, L.T("确定要停止游戏吗？"), L.T("停止游戏"))) StopGame(); break; }
                 if (LarpLauncher.Busy)
                 {
@@ -3868,6 +4489,12 @@ class GtaForm : Form
                 break;
             case ID_ROLLBACK:
                 if (LarpLauncher.Busy) break;
+                if (IsNeoInstalled)
+                {
+                    if (!Dlg.Confirm(this, L.T("将用最新正式版覆盖当前 Larp 目录（LarpNeo 的文件会被替换，存档与缓存保留）。继续吗？"), L.T("回退到稳定版本？"))) break;
+                    StartStableRollback();
+                    break;
+                }
                 {
                     string found = Updater.FindStableAsset("UPDATE");
                     if (found == null) { Dlg.Info(this, L.T("没有找到正式版更新包。")); break; }
@@ -3880,21 +4507,12 @@ class GtaForm : Form
                 }
                 break;
             case ID_CLEARCACHE:
+                if (cacheWork) { Dlg.Info(this, L.T("正在清除管线缓存，请稍候。")); break; }
+                if (LarpLauncher.Busy) break;
+                if (LarpLauncher.Root == null) { Dlg.Info(this, L.T("尚未安装 Larp —— 点「安装 Larp」联网安装")); break; }
                 if (GameRunningNow()) { Dlg.Info(this, L.T("游戏运行中，先退出游戏再清除缓存。")); break; }
-                if (!Dlg.Confirm(this, L.T("将删除 Larp 的着色器与管线缓存（可能 10 GB 以上），下次启动会重新编译，可能需要较长时间。继续吗？"), L.T("清除缓存？"))) break;
-                try
-                {
-                    string cacheDir = Path.Combine(LarpLauncher.Root, "cache");
-                    foreach (string sub in new string[] { "pipelines", "shaders", "images" })
-                    {
-                        string p2 = Path.Combine(cacheDir, sub);
-                        try { if (Directory.Exists(p2)) Directory.Delete(p2, true); } catch { }
-                    }
-                    updateStatus = L.T("已清除管线与纹理缓存，下次启动重新编译。");
-                    Dlg.Info(this, L.T("已清除缓存。下次启动游戏时会重新编译着色器与管线，首次进入可能较慢。"));
-                    Invalidate();
-                }
-                catch (Exception ex) { Dlg.Info(this, L.T("清除缓存失败：") + ex.Message); }
+                if (!Dlg.Confirm(this, L.T("将删除 Larp 的管线缓存（下次启动重新编译，可能需要几分钟）。继续吗？"), L.T("清除缓存？"))) break;
+                StartClearCache();
                 break;            case ID_TRAINER: try { Process.Start(new ProcessStartInfo("https://bbs.3dmgame.com/thread-6723966-1-1.html") { UseShellExecute = true }); } catch { } break;
             case ID_CONFIG: drawerMode = 0; drawerOpen = true; langOpen = false; scrollOffset = 0; ReloadCfgRows(); LayoutRows(); Invalidate(); break;
             case ID_DRAWER: drawerMode = 1; drawerOpen = true; langOpen = false; scrollOffset = 0; LayoutRows(); Invalidate(); break;
@@ -3909,9 +4527,27 @@ class GtaForm : Form
             case ID_HOME: drawerOpen = false; logBox.Visible = false; langOpen = false; Invalidate(); break;
             case ID_RC_TOGGLE:
                 if (LarpLauncher.Busy) break;
+                if (!cfg.IncludeRc && cfg.IncludeNeo)
+                {
+                    cfg.IncludeNeo = false;
+                    Updater.IncludeNeo = false;
+                }
                 cfg.IncludeRc = !cfg.IncludeRc;
                 cfg.Save();
                 Updater.IncludeRc = cfg.IncludeRc;
+                Recheck();
+                Invalidate();
+                break;
+            case ID_NEO_TOGGLE:
+                if (LarpLauncher.Busy) break;
+                if (!cfg.IncludeNeo && cfg.IncludeRc)
+                {
+                    cfg.IncludeRc = false;
+                    Updater.IncludeRc = false;
+                }
+                cfg.IncludeNeo = !cfg.IncludeNeo;
+                cfg.Save();
+                Updater.IncludeNeo = cfg.IncludeNeo;
                 Recheck();
                 Invalidate();
                 break;
@@ -4172,12 +4808,92 @@ class GtaForm : Form
         t.IsBackground = true;
         t.Start();
     }
+    // A forced rebuild only needs cache\pipelines gone: the game lists and compiles its pipelines
+    // again on the next start. cache\shaders stays (it keeps that rebuild short), and so do
+    // cache\images and cache\dstorage, which rebuilding pipelines never touches. Off the UI thread,
+    // reporting what actually happened rather than assuming it.
+    void StartClearCache()
+    {
+        if (cacheWork) return;
+        cacheWork = true;
+        UpdateRowTexts();
+        updateStatus = L.T("正在清除管线缓存…");
+        Log("clear pipelines: " + Path.Combine(LarpLauncher.Root, "cache", "pipelines"));
+        Invalidate();
+        Thread t = new Thread(delegate ()
+        {
+            string dir = Path.Combine(LarpLauncher.Root, "cache", "pipelines");
+            int files = 0;
+            long bytes = 0;
+            string error = null;
+            try
+            {
+                if (Directory.Exists(dir))
+                {
+                    string[] all = Directory.GetFiles(dir, "*", SearchOption.AllDirectories);
+                    files = all.Length;
+                    foreach (string f in all)
+                    {
+                        try { bytes += new FileInfo(f).Length; } catch { }
+                    }
+                    try { Directory.Delete(dir, true); }
+                    catch (Exception ex)
+                    {
+                        error = ex.Message;
+                        // One file at a time: a handle on a single blob must not keep the rest.
+                        foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+                        {
+                            try { File.Delete(f); }
+                            catch (Exception ex2) { if (error == null) error = ex2.Message; }
+                        }
+                        try { Directory.Delete(dir, true); } catch (Exception ex2) { if (error == null) error = ex2.Message; }
+                    }
+                }
+            }
+            catch (Exception ex) { error = ex.Message; }
+            bool gone = !Directory.Exists(dir);
+            if (gone) Log("pipelines cache cleared: " + files + " files, " + (bytes / 1048576.0).ToString("0.0") + " MB");
+            else Log("pipelines cache NOT cleared: " + error);
+            try
+            {
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    cacheWork = false;
+                    UpdateRowTexts();
+                    if (gone)
+                    {
+                        updateStatus = L.T("管线缓存已清除，下次启动会重新编译；首次进入可能较慢。");
+                        Dlg.Info(this, L.T("管线缓存已清除，下次启动会重新编译；首次进入可能较慢。"));
+                    }
+                    else
+                    {
+                        updateStatus = L.T("管线缓存没有清完：") + error;
+                        Dlg.Info(this, L.T("管线缓存没有清完：") + error + "\n\n" + L.T("请先关闭游戏再重试；仍失败可手动删除 cache\\pipelines。"));
+                    }
+                    Invalidate();
+                });
+            }
+            catch { }
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+
     public void StartGame()
     {
         if (LarpLauncher.GameDir == null || !File.Exists(Path.Combine(LarpLauncher.GameDir, "game_scarlett_master.exe")))
         {
             Dlg.Info(this, L.T("还没有指定有效的游戏目录，请打开右上角「设置」选择。"));
             return;
+        }
+        // The heap has to be right before the game starts, not after it crashed: a rebuild at the
+        // driver's default 512 MiB is what removes the device (0x887A0005).
+        string heapDetail;
+        if (!LarpLauncher.EnsureShaderHeap(out heapDetail))
+        {
+            Log("shader heap not raised: " + heapDetail);
+            Dlg.Info(this, L.T("NVIDIA 着色器堆仍为 512 MiB，重建管线时可能崩溃（0x887A0005）。") + "\n\n"
+                + L.T("请在管理员 PowerShell 中执行一次：") + "\n& \"" + Path.Combine(LarpLauncher.Root, "bin", "larp.exe") + "\" nv-profile --mb 2048");
         }
         LarpLauncher.Busy = true;
         Invalidate();

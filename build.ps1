@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
   Builds Larp-Launcher.exe from src/ + assets/ with the .NET Framework C# compiler.
   Usage:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Out dist\Larp-Launcher.exe]
@@ -14,7 +14,7 @@ function ToBase64([string]$path) {
 }
 
 Write-Host "Building from $root"
-$src = Get-Content (Join-Path $root 'src\GtaLauncher.cs') -Raw
+$src = Get-Content (Join-Path $root 'src\GtaLauncher.cs') -Raw -Encoding UTF8
 $map = @{
     '__B64_BG__'       = Join-Path $root 'assets\bg.jpg'
     '__B64_SETTINGS__' = Join-Path $root 'assets\settings.ini'
@@ -43,7 +43,9 @@ if (Test-Path $bgDir) {
 $tmp = Join-Path $env:TEMP ("larp-launcher-build-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $tmpCs = Join-Path $tmp 'GtaLauncher.cs'
-Set-Content -LiteralPath $tmpCs -Value $src -Encoding UTF8
+# With a BOM: csc (the .NET Framework one) reads a BOM-less file as the ANSI code page and the
+# Chinese strings break it. pwsh 7's -Encoding UTF8 writes no BOM, so write it here by hand.
+[IO.File]::WriteAllText($tmpCs, $src, (New-Object System.Text.UTF8Encoding($true)))
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
@@ -53,7 +55,7 @@ $outDir = Join-Path $root (Split-Path -Parent $Out)
 if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Force $outDir | Out-Null }
 $exe = Join-Path $root $Out
 
-& $csc /nologo /target:winexe /platform:anycpu `
+& $csc /nologo /target:winexe /platform:anycpu /codepage:65001 `
     /win32icon:"$(Join-Path $root 'assets\larp.ico')" `
     /win32manifest:"$(Join-Path $root 'assets\app.manifest')" `
     /out:"$exe" `

@@ -268,3 +268,82 @@ Larp 菜单显示方式（立即生效）	Larp 選單顯示方式（立即生效
 已清除缓存。下次启动游戏时会重新编译着色器与管线，首次进入可能较慢。	已清除快取。下次啟動遊戲時會重新編譯著色器與管線，首次進入可能較慢。	Cache cleared. Shaders and pipelines will be rebuilt on next launch; first entry may be slow.	Кэш очищен. Шейдеры и конвейеры пересоберутся при следующем запуске; первый вход может быть медленным.	Cache vidé. Les shaders et pipelines seront reconstruits au prochain lancement ; la première entrée peut être lente.	キャッシュを削除しました。次回起動時に再構築するため初回は遅くなる場合があります。
 清除缓存失败：	清除快取失敗：	Failed to clear cache:	Не удалось очистить кэш:	Échec du vidage du cache :	キャッシュの削除に失敗しました：
 游戏运行中，先退出游戏再清除缓存。	遊戲執行中，先結束遊戲再清除快取。	The game is running; close it before clearing the cache.	Игра запущена; закройте её перед очисткой кэша.	Le jeu est en cours ; fermez-le avant de vider le cache.	ゲーム実行中です。終了してからキャッシュを削除してください。
+，重启游戏后生效。	，重新啟動遊戲後生效。	. Restart the game to apply.	. Перезапустите игру.	. Redémarrez le jeu.	。ゲームを再起動すると反映されます。
+，重启游戏生效	，重新啟動遊戲生效	. Restart the game to apply	. Перезапустите игру	. Redémarrez le jeu	。ゲームを再起動すると反映されます
+bin\dlss 中的 DLSS 版本	bin\dlss 中的 DLSS 版本	DLSS version in bin\dlss	Версия DLSS в bin\dlss	Version DLSS dans bin\dlss	bin\dlss の DLSS バージョン
+DLSS 版本：	DLSS 版本：	DLSS version: 	Версия DLSS: 	Version DLSS : 	DLSS バージョン： 
+DLSS 包：Streamline zip → 解到 bin\dlss	DLSS 套件：Streamline zip → 解壓到 bin\dlss	DLSS package: Streamline zip → extract to bin\dlss	Пакет DLSS: Streamline zip → распаковать в bin\dlss	Paquet DLSS : zip Streamline → extraire vers bin\dlss	DLSS パッケージ：Streamline zip → bin\dlss に展開
+DLSS 包里没有 nvngx_dlss DLL（可能不是完整包）。	DLSS 套件裡沒有 nvngx_dlss DLL（可能不是完整套件）。	The DLSS package contains no nvngx_dlss DLL (probably incomplete).	В пакете DLSS нет nvngx_dlss DLL (вероятно, пакет неполный).	Le paquet DLSS ne contient pas nvngx_dlss DLL (paquet probablement incomplet).	DLSS パッケージに nvngx_dlss DLL がありません（不完全な可能性）。
+DLSS 已安装：	DLSS 已安裝：	DLSS installed: 	DLSS установлен: 	DLSS installé : 	DLSS をインストールしました： 
+DLSS 已更新到 	DLSS 已更新至 	DLSS updated to 	DLSS обновлён до 	DLSS mis à jour vers 	DLSS を更新しました： 
+DLSS 有更新 	DLSS 有更新 	DLSS update available 	Доступно обновление DLSS 	Mise à jour DLSS disponible 	DLSS の更新があります 
+GitHub 直连和所有代理都不通。	GitHub 直連與所有代理都不通。	Cannot reach GitHub directly or through any proxy.	GitHub недоступен напрямую и через все прокси.	Impossible de joindre GitHub en direct ou via un proxy.	GitHub に直接もプロキシ経由でも接続できません。
+Larp 更新包：UPDATE zip → 覆盖游戏目录	Larp 更新包：UPDATE zip → 覆蓋遊戲目錄	Larp package: UPDATE zip → overwrite the game folder	Пакет Larp: UPDATE zip → перезаписать папку игры	Paquet Larp : zip UPDATE → écraser le dossier du jeu	Larp パッケージ：UPDATE zip → ゲームフォルダに上書き
+当前存档已经是加载状态。	目前存檔已經是載入狀態。	The current save is already loaded.	Текущее сохранение уже загружено.	La sauvegarde actuelle est déjà chargée.	現在のセーブはすでに読み込まれています。
+开始安装本机 DLSS 包：	開始安裝本機 DLSS 套件：	Installing local DLSS package: 	Установка локального пакета DLSS: 	Installation du paquet DLSS local : 	ローカルの DLSS パッケージをインストールします： 
+开始用本机 Larp 包覆盖：	開始用本機 Larp 套件覆蓋：	Applying local Larp package: 	Применение локального пакета Larp: 	Application du paquet Larp local : 	ローカルの Larp パッケージを適用します： 
+离线更新	離線更新	Offline update	Офлайн-обновление	Mise à jour hors ligne	オフライン更新
+请关闭当前启动器，用这个文件替换原来的 exe 即可。	請關閉目前啟動器，用這個檔案取代原本的 exe 即可。	Close the current launcher and replace its exe with this file.	Закройте текущий лаунчер и замените его exe этим файлом.	Fermez le lanceur actuel et remplacez son exe par ce fichier.	現在のランチャーを閉じて、このファイルで exe を置き換えてください。
+是否在浏览器打开 Larp 的 Releases 页面手动下载？下载后可在「设置 → 离线更新包」选择 zip 覆盖。	是否要在瀏覽器開啟 Larp 的 Releases 頁面手動下載？下載後可在「設定 → 離線更新包」選擇 zip 覆蓋。	Open the Larp Releases page in a browser to download manually? Afterwards pick the zip under Settings → Offline update.	Открыть страницу Releases проекта Larp в браузере для ручной загрузки? Затем выберите zip в разделе «Настройки → Офлайн-обновление».	Ouvrir la page Releases de Larp dans le navigateur pour télécharger manuellement ? Choisissez ensuite le zip dans Paramètres → Mise à jour hors ligne.	Larp の Releases ページをブラウザで開いて手動ダウンロードしますか？その後「設定 → オフライン更新」で zip を選択できます。
+手动选择 UPDATE / DLSS 包	手動選擇 UPDATE / DLSS 套件	Pick an UPDATE / DLSS package manually	Выбрать пакет UPDATE / DLSS вручную	Choisir un paquet UPDATE / DLSS manuellement	UPDATE / DLSS パッケージを手動で選択
+下载被中断（文件不完整）	下載被中斷（檔案不完整）	Download interrupted (incomplete file)	Загрузка прервана (файл неполный)	Téléchargement interrompu (fichier incomplet)	ダウンロードが中断されました（ファイルが不完全）
+下载被中断（文件不完整），已取消替换。请重试，或到 Releases 手动下载。	下載被中斷（檔案不完整），已取消替換。請重試，或到 Releases 手動下載。	Download interrupted (incomplete file); replacement cancelled. Retry, or download manually from Releases.	Загрузка прервана (файл неполный), замена отменена. Повторите или скачайте вручную из Releases.	Téléchargement interrompu (fichier incomplet), remplacement annulé. Réessayez ou téléchargez manuellement depuis les Releases.	ダウンロードが中断（ファイル不完全）したため置き換えを中止しました。再試行するか Releases から手動でダウンロードしてください。
+下载到的启动器版本不正确（可能是代理缓存旧文件），已取消替换。必要时请到 Releases 手动下载。	下載到的啟動器版本不正確（可能是代理快取舊檔案），已取消替換。必要時請到 Releases 手動下載。	The downloaded launcher version is wrong (a proxy may have cached an old file); replacement cancelled. Download manually from Releases if needed.	Загружена неверная версия лаунчера (возможно, прокси отдал старый файл), замена отменена. При необходимости скачайте вручную из Releases.	La version du lanceur téléchargée est incorrecte (un proxy a peut-être mis en cache un ancien fichier) ; remplacement annulé. Téléchargez depuis les Releases si nécessaire.	ダウンロードしたランチャーのバージョンが正しくありません（プロキシが古いファイルをキャッシュした可能性）。置き換えを中止しました。必要なら Releases から手動でダウンロードしてください。
+下载失败	下載失敗	Download failed	Ошибка загрузки	Échec du téléchargement	ダウンロードに失敗しました
+新版本启动器已下载到：	新版本啟動器已下載到：	New launcher downloaded to: 	Новый лаунчер загружен в: 	Nouveau lanceur téléchargé dans : 	新しいランチャーのダウンロード先： 
+新启动器已下载到桌面：	新啟動器已下載到桌面：	New launcher downloaded to the desktop: 	Новый лаунчер загружен на рабочий стол: 	Nouveau lanceur téléchargé sur le bureau : 	新しいランチャーをデスクトップにダウンロードしました： 
+选择 DLSS 包…	選擇 DLSS 套件…	Choose DLSS package…	Выбрать пакет DLSS…	Choisir le paquet DLSS…	DLSS パッケージを選択…
+选择 Larp 更新包…	選擇 Larp 更新包…	Choose Larp package…	Выбрать пакет Larp…	Choisir le paquet Larp…	Larp パッケージを選択…
+已放入 	已放入 	Installed to 	Установлено в 	Installé dans 	配置先： 
+正在下载 	正在下載 	Downloading 	Загрузка 	Téléchargement de 	ダウンロード中： 
+正在下载 DLSS 	正在下載 DLSS 	Downloading DLSS 	Загрузка DLSS 	Téléchargement de DLSS 	DLSS をダウンロード中： 
+重新编译管线	重新編譯管線	Rebuild pipelines	Пересобрать конвейеры	Reconstruire les pipelines	パイプラインを再構築
+清除管线缓存，下次启动重新编译	清除管線快取，下次啟動重新編譯	Clear the pipeline cache; rebuilt on next launch	Очистить кэш конвейеров; пересборка при следующем запуске	Vider le cache des pipelines ; reconstruction au prochain lancement	パイプラインキャッシュを削除し、次回起動時に再構築します
+正在清除管线缓存，请稍候。	正在清除管線快取，請稍候。	Clearing the pipeline cache, please wait.	Очистка кэша конвейеров, подождите.	Suppression du cache des pipelines, veuillez patienter.	パイプラインキャッシュを削除しています。お待ちください。
+将删除 Larp 的管线缓存（下次启动重新编译，可能需要几分钟）。继续吗？	將刪除 Larp 的管線快取（下次啟動重新編譯，可能需要幾分鐘）。繼續嗎？	This deletes Larp's pipeline cache (rebuilt on the next launch, may take a few minutes). Continue?	Будет удалён кэш конвейеров Larp (пересборка при следующем запуске, может занять несколько минут). Продолжить?	Suppression du cache des pipelines de Larp (reconstruction au prochain lancement, quelques minutes possibles). Continuer ?	Larp のパイプラインキャッシュを削除します（次回起動時に再構築、数分かかる場合があります）。続行しますか？
+正在清除管线缓存…	正在清除管線快取…	Clearing the pipeline cache…	Очистка кэша конвейеров…	Suppression du cache des pipelines…	パイプラインキャッシュを削除しています…
+管线缓存已清除，下次启动会重新编译；首次进入可能较慢。	管線快取已清除，下次啟動會重新編譯；首次進入可能較慢。	Pipeline cache cleared; it is rebuilt on the next launch. The first entry may be slow.	Кэш конвейеров очищен; пересборка при следующем запуске. Первый вход может быть медленным.	Cache des pipelines vidé ; reconstruction au prochain lancement. La première entrée peut être lente.	パイプラインキャッシュを削除しました。次回起動時に再構築します。初回は遅くなる場合があります。
+管线缓存没有清完：	管線快取沒有清完：	Pipeline cache not fully cleared:	Кэш конвейеров очищен не полностью:	Cache des pipelines non vidé complètement :	パイプラインキャッシュを完全に削除できませんでした：
+请先关闭游戏再重试；仍失败可手动删除 cache\pipelines。	請先關閉遊戲再重試；仍失敗可手動刪除 cache\pipelines。	Close the game and retry; if it still fails, delete cache\pipelines by hand.	Закройте игру и повторите; если не выйдет — удалите cache\pipelines вручную.	Fermez le jeu et réessayez ; sinon, supprimez cache\pipelines à la main.	ゲームを閉じて再試行してください。それでも失敗する場合は cache\pipelines を手動で削除してください。
+清除中…	清除中…	Clearing…	Очистка…	Suppression…	削除中…
+NVIDIA 着色器堆仍为 512 MiB，重建管线时可能崩溃（0x887A0005）。	NVIDIA 著色器堆仍為 512 MiB，重建管線時可能崩潰（0x887A0005）。	NVIDIA's shader heap is still 512 MiB; rebuilding pipelines may crash (0x887A0005).	Куча шейдеров NVIDIA всё ещё 512 MiB; пересборка конвейеров может привести к сбою (0x887A0005).	Le tas de shaders NVIDIA est encore à 512 MiB ; la reconstruction des pipelines peut planter (0x887A0005).	NVIDIA のシェーダーヒープが 512 MiB のままです。パイプライン再構築時にクラッシュする可能性があります（0x887A0005）。
+请在管理员 PowerShell 中执行一次：	請在管理員 PowerShell 中執行一次：	Run this once in an administrator PowerShell:	Выполните один раз в PowerShell от имени администратора:	Exécutez ceci une fois dans un PowerShell administrateur :	管理者 PowerShell で一度実行してください：
+安装 LarpNeo	安裝 LarpNeo	Install LarpNeo	Установить LarpNeo	Installer LarpNeo	LarpNeo をインストール
+包含 Neo 版本	包含 Neo 版本	Include Neo builds	Включить сборки Neo	Inclure les versions Neo	Neo 版を含める
+本地 Neo 版本 	本機 Neo 版本 	Local Neo build 	Локальная сборка Neo 	Version Neo locale 	ローカル Neo 版 
+当前 Larp 目录是 LarpNeo，先点「回退到稳定版本」再更新正式版。	目前 Larp 目錄是 LarpNeo，請先點「回退到穩定版本」再更新正式版。	The Larp folder is a LarpNeo install; use "Roll back to stable" before updating the official build.	Папка Larp — это LarpNeo; сначала нажмите «Откатить к стабильной версии», затем обновляйте официальную сборку.	Le dossier Larp est une installation LarpNeo ; utilisez « Revenir à la version stable » avant de mettre à jour la version officielle.	現在の Larp フォルダーは LarpNeo です。「安定版に戻す」を先に実行してください。
+当前为 Neo 测试版，可回退到正式版	目前為 Neo 測試版，可回退到正式版	Neo test build: roll back to the official release	Тестовая сборка Neo: можно вернуться к официальной	Version de test Neo : retour possible à la version officielle	Neo テスト版です。正式版に戻せます
+还没有可用的 LarpNeo 安装包，请先点右上角刷新检查更新。	尚無可用的 LarpNeo 安裝包，請先點右上角重新整理檢查更新。	No LarpNeo package yet; click refresh at the top right to check again.	Нет пакета LarpNeo; нажмите обновление в правом верхнем углу.	Aucun paquet LarpNeo ; cliquez sur l'actualisation en haut à droite.	利用できる LarpNeo パッケージがありません。右上の更新を押してください。
+检测 LarpCity Neo 测试版本	偵測 LarpCity Neo 測試版本	Detect LarpCity Neo test builds	Проверять тестовые сборки LarpCity Neo	Détecter les versions de test LarpCity Neo	LarpCity Neo のテスト版を検出
+将用最新正式版覆盖当前 Larp 目录（LarpNeo 的文件会被替换，存档与缓存保留）。继续吗？	將以最新正式版覆蓋目前 Larp 目錄（LarpNeo 的檔案會被替換，存檔與快取保留）。繼續嗎？	The latest official build will overwrite the current Larp folder (LarpNeo files are replaced; saves and cache stay). Continue?	Последняя официальная сборка перезапишет папку Larp (файлы LarpNeo заменяются; сохранения и кэш остаются). Продолжить?	La dernière version officielle va écraser le dossier Larp (les fichiers LarpNeo sont remplacés ; sauvegardes et cache conservés). Continuer ?	最新の正式版で現在の Larp フォルダーを上書きします（LarpNeo のファイルは置き換え、セーブとキャッシュは保持）。続行しますか？
+连不上 GitHub（直连和代理都失败）。请稍后再试。	連不上 GitHub（直連和代理都失敗）。請稍後再試。	Cannot reach GitHub (direct and proxies failed). Try again later.	Не удаётся подключиться к GitHub (напрямую и через прокси). Повторите позже.	Impossible de joindre GitHub (direct et proxys). Réessayez plus tard.	GitHub に接続できません（直接続とプロキシ両方失敗）。後でもう一度お試しください。
+未安装 LarpNeo，可一键安装 	未安裝 LarpNeo，可一鍵安裝 	LarpNeo is not installed; install it in one click 	LarpNeo не установлен; можно установить одним нажатием 	LarpNeo n'est pas installé ; installation en un clic 	LarpNeo は未インストールです。ワンクリックでインストールできます 
+已回退到正式版，点开始游戏即可。	已回退到正式版，點開始遊戲即可。	Rolled back to the official build; press Play.	Возврат к официальной сборке выполнен; нажмите «Играть».	Retour à la version officielle effectué ; cliquez sur Jouer.	正式版に戻しました。「ゲーム開始」を押してください。
+这个 FULL 包里没有 bin\larp.exe，可能不是完整的安装包。	這個 FULL 包裡沒有 bin\larp.exe，可能不是完整的安裝包。	This FULL package has no bin\larp.exe; it may not be a complete package.	В этом FULL-пакете нет bin\larp.exe; возможно, пакет неполный.	Ce paquet FULL n'a pas de bin\larp.exe ; il n'est peut-être pas complet.	この FULL パッケージに bin\larp.exe がありません。完全なパッケージではない可能性があります。
+正在安装 LarpNeo…	正在安裝 LarpNeo…	Installing LarpNeo…	Установка LarpNeo…	Installation de LarpNeo…	LarpNeo をインストールしています…
+正在安装正式版…	正在安裝正式版…	Installing the official build…	Установка официальной сборки…	Installation de la version officielle…	正式版をインストールしています…
+正在检查正式版…	正在檢查正式版…	Checking the official build…	Проверка официальной сборки…	Vérification de la version officielle…	正式版を確認しています…
+ RC 全量包	 RC 全量包	 RC FULL package	 полный пакет RC	 paquet FULL RC	 RC フルパッケージ
+RC 测试版	RC 測試版	RC test build	тестовая сборка RC	version de test RC	RC テスト版
+当前为 Neo 版本，切换到 	目前為 Neo 版本，切換到 	Installed build is Neo; switching to 	Установлена сборка Neo; переключение на 	Version installée : Neo ; passage à 	現在のビルドは Neo です。切り替え先: 
+覆盖当前 Neo 安装，存档与缓存保留。继续吗？	覆蓋目前 Neo 安裝，存檔與快取保留。繼續嗎？	overwrites the current Neo install; saves and cache stay. Continue?	перезапишет установку Neo; сохранения и кэш останутся. Продолжить?	écrase l'installation Neo ; sauvegardes et cache conservés. Continuer ?	現在の Neo インストールを上書きします（セーブとキャッシュは保持）。続行しますか？
+还没有可用的安装包，请先点右上角刷新检查更新。	尚無可用的安裝包，請先點右上角重新整理檢查更新。	No package available yet; click refresh at the top right.	Нет доступного пакета; нажмите обновление в правом верхнем углу.	Aucun paquet disponible ; cliquez sur l'actualisation en haut à droite.	利用できるパッケージがありません。右上の更新を押してください。
+将用	將用	Will use	Будет использован	Utilisation de	使用: 
+没有找到该通道的更新包。	找不到該通道的更新包。	No UPDATE package found for this channel.	Не найден UPDATE-пакет для этого канала.	Aucun paquet UPDATE pour ce canal.	このチャンネルの UPDATE パッケージが見つかりません。
+没有找到该通道的全量包。	找不到該通道的全量包。	No FULL package found for this channel.	Не найден FULL-пакет для этого канала.	Aucun paquet FULL pour ce canal.	このチャンネルの FULL パッケージが見つかりません。
+切换版本？	切換版本？	Switch version?	Переключить версию?	Changer de version ?	バージョンを切り替えますか？
+切换到 	切換到 	Switching to 	Переключение на 	Passage à 	切り替え先: 
+已切换到 	已切換到 	Switched to 	Переключено на 	Passé à 	切り替えました: 
+正式版	正式版	official build	официальная сборка	version officielle	正式版
+正式版全量包	正式版全量包	official FULL package	полный официальный пакет	paquet FULL officiel	正式版フルパッケージ
+正在切换版本…	正在切換版本…	Switching version…	Переключение версии…	Changement de version…	バージョンを切り替えています…
+默认（Larp）	預設（Larp）	Default (Larp)	По умолчанию (Larp)	Par défaut (Larp)	デフォルト（Larp）
+默认（Larp）：关	預設（Larp）：關	Default (Larp): off	По умолчанию (Larp): выкл.	Par défaut (Larp) : désactivé	デフォルト（Larp）：オフ
+第一人称视角	第一人稱視角	First-person view	Вид от первого лица	Vue à la première personne	一人称視点
+以角色视角步行和驾驶（立即生效，仅 1.0.2.1）	以角色視角步行和駕駛（立即生效，僅 1.0.2.1）	On foot and driving, from the character's eyes (takes effect at once; 1.0.2.1 only)	От лица персонажа, пешком и за рулём (сразу; только 1.0.2.1)	À la première personne, à pied et en voiture (immédiat ; 1.0.2.1 seulement)	キャラクター視点で徒歩・運転（即時反映、1.0.2.1 のみ）
+菜单样式	選單樣式	Menu style	Стиль меню	Style du menu	メニュースタイル
+F10 菜单外观：新样式或经典文本面板	F10 選單外觀：新樣式或經典文字面板	F10 menu look: new style or classic text panel	Вид меню F10: новый стиль или классическая текстовая панель	Apparence du menu F10 : nouveau style ou panneau texte classique	F10 メニューの外観：新スタイルまたはクラシックテキストパネル
+新	新	New	Новый	Nouveau	新
+经典	經典	Classic	Классический	Classique	クラシック
+步行/驾驶第一人称（仅 1.0.2.1）	步行/駕駛第一人稱（僅 1.0.2.1）	First person on foot and driving (1.0.2.1 only)	Первое лицо пешком и за рулём (только 1.0.2.1)	Première personne à pied et en voiture (1.0.2.1)	徒歩・運転の一人称（1.0.2.1 のみ）
+菜单外观：新样式或经典	選單外觀：新樣式或經典	Menu look: new style or classic	Вид меню: новый или классический	Apparence : nouveau style ou classique	メニュー外観：新スタイルまたはクラシック
