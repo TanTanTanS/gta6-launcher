@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.5.14.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.14.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.15.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.15.0")]
 
 static class LarpLauncher
 {
@@ -33,7 +33,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.5.14";
+    public const string LauncherVersion = "1.5.15";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -484,6 +484,7 @@ class Updater
     public static bool IncludeRc = false;
     public static bool IncludeNeo = false;
     public static long ProgressGot, ProgressTotal;
+    public static bool DownloadActive;
     public static string LastRcTag = "";
     public static string LastNeoTag = "";
     public static volatile bool CancelDownload;
@@ -1333,16 +1334,19 @@ class Updater
     public static void DownloadWithProgress(string url, string dest, int timeoutMs, Action<long, long> progress)
     {
         // The primary button draws this as a pill progress bar; every download reports through here.
-        // Start at 0/1 rather than 0/0 so the pill (and "press to stop") is there from the first
-        // moment, including the mirror-latency probe before bytes start flowing.
         ProgressGot = 0;
-        ProgressTotal = 1;
+        ProgressTotal = 0;
+        DownloadActive = true;
         Action<long, long> report = delegate (long got, long total)
         {
-            ProgressGot = got;
+            // Total first: the painter can read between the two writes, and a stale 1-byte total
+            // would flash 100% before the real content length arrives.
             ProgressTotal = total;
+            ProgressGot = got;
             if (progress != null) progress(got, total);
         };
+        try
+        {
         string[] srcs = new string[Mirrors.Length + 1];
         srcs[0] = url;
         for (int i = 0; i < Mirrors.Length; i++) srcs[i + 1] = Mirrors[i] + url;
@@ -1379,6 +1383,8 @@ class Updater
             catch (Exception ex) { lastErr = ex.Message; try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
         }
         throw new Exception(L.T("下载失败：") + (lastErr.Length > 0 ? lastErr : L.T("GitHub 直连和所有代理都不通。")));
+        }
+        finally { DownloadActive = false; }
     }
 
     static bool IsZipFile(string path)
@@ -3854,8 +3860,8 @@ class GtaForm : Form
             : H - LarpLauncher.S(132);
         int statusRight = drawerRect.X > 0 ? drawerRect.X : W;
         int statusW = Math.Max(LarpLauncher.S(240), statusRight - LarpLauncher.S(40) - LarpLauncher.S(24));
-        string statusText = (LarpLauncher.Busy && Updater.ProgressTotal > 0) ? L.T("按下停止更新") : updateStatus;
-        TextRenderer.DrawText(g, statusText, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(40), statusTop, statusW, LarpLauncher.S(24)), (LarpLauncher.Busy && Updater.ProgressTotal > 0) ? Color.FromArgb(255, 235, 180, 110) : (updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        string statusText = (LarpLauncher.Busy && (Updater.DownloadActive || Updater.ProgressTotal > 0)) ? L.T("按下停止更新") : updateStatus;
+        TextRenderer.DrawText(g, statusText, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(40), statusTop, statusW, LarpLauncher.S(24)), (LarpLauncher.Busy && (Updater.DownloadActive || Updater.ProgressTotal > 0)) ? Color.FromArgb(255, 235, 180, 110) : (updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
         // 底部提示（右下角）
         string hint = L.T("F10 游戏内菜单 · F9 帧率面板");
@@ -4169,7 +4175,7 @@ class GtaForm : Form
         else fill = b.Hover ? Color.FromArgb(250, 255, 45, 111) : Color.FromArgb(230, 54, 54, 72);
         if (fill.A > 0) FillRound(g, r, rad, fill);
         if (!primary && !topRight && fill.A > 0) StrokeRound(g, r, rad, Color.FromArgb(70, 255, 255, 255));
-        if (primary && LarpLauncher.Busy && Updater.ProgressTotal > 0)
+        if (primary && LarpLauncher.Busy && (Updater.DownloadActive || Updater.ProgressTotal > 0))
         {
             // Progress pill inside the existing button: transparent grey track (the button's own
             // colour shows through), amber fill, centred percentage. No click/layout changes.
