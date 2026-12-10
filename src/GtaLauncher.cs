@@ -6,6 +6,7 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Text;
 using System.Threading;
@@ -14,8 +15,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.5.6.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.6.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.8.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.8.0")]
 
 static class LarpLauncher
 {
@@ -32,7 +33,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.5.6";
+    public const string LauncherVersion = "1.5.8";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -539,6 +540,88 @@ class Updater
     // One channel's package, explicitly: rcOnly=false means the official stable line only, true the
     // -rc. line only. Handles the AMD names too (v1.3.1-amd-rc.2-windows-amd-FULL.zip), which the
     // version-scraping helpers above do not parse.
+    // GitHub's release LIST endpoint returns [] for larpcity/larp and larpcity-neo (immutable
+    // releases), while releases/tags/<tag> and the .atom feed still work. These two helpers let the
+    // update checks fall back to the feed: tags from the atom feed, assets from the tag endpoint.
+    static string[] AtomTags(string repo)
+    {
+        string used;
+        string xml = TryGet("https://github.com/" + repo + "/releases.atom", 20000, out used);
+        if (xml == null) return new string[0];
+        List<string> list = new List<string>();
+        foreach (Match m in Regex.Matches(xml, "releases/tag/([^\"]+)\""))
+        {
+            string t = Uri.UnescapeDataString(m.Groups[1].Value);
+            if (!list.Contains(t)) list.Add(t);
+        }
+        return list.ToArray();
+    }
+
+    static string AssetFromTag(string repo, string tag, string kind, bool amd)
+    {
+        string used;
+        string json = TryGet("https://api.github.com/repos/" + repo + "/releases/tags/" + Uri.EscapeDataString(tag), 20000, out used);
+        if (json == null) return null;
+        foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+        {
+            string url = m.Groups[1].Value;
+            string fn = url.Substring(url.LastIndexOf('/') + 1);
+            if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+            if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (fn.IndexOf("-windows-", StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (fn.IndexOf("-arc-", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            bool isAmd = fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (isAmd != amd) continue;
+            return tag + "|" + fn + "|" + url;
+        }
+        return null;
+    }
+
+    static List<string> AtomChannelTags(string repo, bool rcOnly, bool amd)
+    {
+        List<string> cands = new List<string>();
+        foreach (string t in AtomTags(repo))
+        {
+            string disp = t.Replace("-amd", "");
+            bool isRc = t.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (isRc != rcOnly) continue;
+            bool isAmd = t.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (isAmd != amd) continue;
+            if (!Regex.IsMatch(disp, @"^v\d+(?:\.\d+){1,3}(?:-rc\.\d+)?$", RegexOptions.IgnoreCase)) continue;
+            cands.Add(t);
+        }
+        cands.Sort(delegate (string a, string b)
+        {
+            return LarpVerNewer(a.Replace("-amd", ""), b.Replace("-amd", "")) ? -1 : 1;
+        });
+        return cands;
+    }
+
+    static string LatestStableAsset(string kind)
+    {
+        string used;
+        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases/latest", 15000, out used);
+        if (json == null) return null;
+        Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+        if (!tag.Success) return null;
+        string t = tag.Groups[1].Value;
+        if (t.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0) return null;
+        bool amd = AmdMode;
+        foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+        {
+            string url = m.Groups[1].Value;
+            string fn = url.Substring(url.LastIndexOf('/') + 1);
+            if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+            if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (fn.IndexOf("-windows-", StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (fn.IndexOf("-arc-", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            bool isAmd = fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (isAmd != amd) continue;
+            return t + "|" + fn + "|" + url;
+        }
+        return null;
+    }
+
     public static string FindChannelAsset(string kind, bool rcOnly)
     {
         string used;
@@ -583,7 +666,16 @@ class Updater
                 }
             }
         }
-        if (bestUrl.Length == 0) return null;
+        if (bestUrl.Length == 0)
+        {
+            foreach (string t in AtomChannelTags("larpcity/larp", rcOnly, amd))
+            {
+                string got = AssetFromTag("larpcity/larp", t, kind, amd);
+                if (got != null) return got;
+            }
+            if (!rcOnly) return LatestStableAsset(kind);
+            return null;
+        }
         return bestTag + "|" + bestName + "|" + bestUrl;
     }
 
@@ -625,7 +717,34 @@ class Updater
             }
         }
         LastRcTag = bestRc;
-        if (bestUrl.Length == 0) return null;
+        if (bestUrl.Length == 0)
+        {
+            bool amd = AmdMode;
+            List<string> cands = new List<string>();
+            foreach (string t in AtomTags("larpcity/larp"))
+            {
+                bool isRc = t.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isRc && (bestRc.Length == 0 || LarpVerNewer(t.Replace("-amd", ""), bestRc.Replace("-amd", "")))) bestRc = t;
+                bool isAmd = t.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isAmd != amd) continue;
+                if (isRc && (!IncludeRc || StableOnly)) continue;
+                if (!Regex.IsMatch(t, @"^v\d+(?:\.\d+){1,3}(?:-amd)?(?:-rc\.\d+)?$", RegexOptions.IgnoreCase)) continue;
+                cands.Add(t);
+            }
+            cands.Sort(delegate (string a, string b) { return LarpVerNewer(a.Replace("-amd", ""), b.Replace("-amd", "")) ? -1 : 1; });
+            foreach (string t in cands)
+            {
+                string got = AssetFromTag("larpcity/larp", t, kind, amd);
+                if (got != null) { LastRcTag = bestRc; return got; }
+            }
+            if (!IncludeRc || StableOnly)
+            {
+                string stable = LatestStableAsset(kind);
+                if (stable != null) { LastRcTag = bestRc; return stable; }
+            }
+            LastRcTag = bestRc;
+            return null;
+        }
         return bestTag + "|" + bestName + "|" + bestUrl;
     }
     public static string CheckLatestFull()
@@ -844,14 +963,72 @@ class Updater
             return sr.ReadToEnd();
     }
 
+    static readonly Dictionary<string, string> HttpMem = new Dictionary<string, string>();
+    static readonly Dictionary<string, DateTime> HttpMemAt = new Dictionary<string, DateTime>();
+
+    static string CacheKey(string url)
+    {
+        return Regex.Replace(url, @"([?&])x=\d+", "");
+    }
+
+    static string CachePath(string key)
+    {
+        try
+        {
+            using (SHA1 sha = SHA1.Create())
+            {
+                byte[] h = sha.ComputeHash(Encoding.UTF8.GetBytes(key));
+                string dir = Path.Combine(Path.GetTempPath(), "larp-http-cache");
+                Directory.CreateDirectory(dir);
+                return Path.Combine(dir, BitConverter.ToString(h).Replace("-", "").ToLowerInvariant() + ".json");
+            }
+        }
+        catch { return null; }
+    }
+
+    static void CacheStore(string key, string body)
+    {
+        lock (HttpMem) { HttpMem[key] = body; HttpMemAt[key] = DateTime.UtcNow; }
+        try { string p = CachePath(key); if (p != null) File.WriteAllText(p, body, new UTF8Encoding(false)); } catch { }
+    }
+
     public static string TryGet(string url, int timeoutMs, out string usedUrl)
     {
         usedUrl = url;
-        try { return HttpGet(url, timeoutMs); } catch { }
+        string key = CacheKey(url);
+        lock (HttpMem)
+        {
+            string hit;
+            if (HttpMem.TryGetValue(key, out hit) && (DateTime.UtcNow - HttpMemAt[key]).TotalMinutes < 10) return hit;
+        }
+        string path = CachePath(key);
+        try
+        {
+            if (path != null && File.Exists(path) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(path)).TotalMinutes < 10)
+            {
+                string body = File.ReadAllText(path);
+                lock (HttpMem) { HttpMem[key] = body; HttpMemAt[key] = DateTime.UtcNow; }
+                return body;
+            }
+        }
+        catch { }
+        try { string body = HttpGet(url, timeoutMs); CacheStore(key, body); return body; } catch { }
         foreach (string m in Mirrors)
         {
-            try { string body = HttpGet(m + url, timeoutMs); usedUrl = m + url; return body; } catch { }
+            try { string body = HttpGet(m + url, timeoutMs); usedUrl = m + url; CacheStore(key, body); return body; } catch { }
         }
+        // GitHub limits unauthenticated API calls to 60 an hour; an older copy (up to a week)
+        // keeps the update check working instead of reporting the launcher offline.
+        try
+        {
+            if (path != null && File.Exists(path))
+            {
+                string body = File.ReadAllText(path);
+                lock (HttpMem) { HttpMem[key] = body; HttpMemAt[key] = DateTime.UtcNow; }
+                return body;
+            }
+        }
+        catch { }
         return null;
     }
 
@@ -1033,7 +1210,19 @@ class Updater
             }
         }
         LastNeoTag = bestTag;
-        if (bestUrl.Length == 0) return null;
+        if (bestUrl.Length == 0)
+        {
+            List<string> cands = new List<string>();
+            foreach (string t in AtomTags("larpcity/larpcity-neo"))
+                if (Regex.IsMatch(t, @"^neo-t\d+$", RegexOptions.IgnoreCase)) cands.Add(t);
+            cands.Sort(delegate (string a, string b) { return NeoNewer(a, b) ? -1 : 1; });
+            foreach (string t in cands)
+            {
+                string got = AssetFromTag("larpcity/larpcity-neo", t, "FULL", amd);
+                if (got != null) { LastNeoTag = t; return got + "|" + NeoLocalVersion(root); }
+            }
+            return null;
+        }
         return bestTag + "|" + bestName + "|" + bestUrl + "|" + NeoLocalVersion(root);
     }
 
