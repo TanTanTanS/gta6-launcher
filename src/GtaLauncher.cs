@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.5.8.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.8.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.9.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.9.0")]
 
 static class LarpLauncher
 {
@@ -33,7 +33,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.5.8";
+    public const string LauncherVersion = "1.5.9";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -483,6 +483,7 @@ class Updater
 {
     public static bool IncludeRc = false;
     public static bool IncludeNeo = false;
+    public static long ProgressGot, ProgressTotal;
     public static string LastRcTag = "";
     public static string LastNeoTag = "";
     public static volatile bool CancelDownload;
@@ -1331,6 +1332,15 @@ class Updater
 
     public static void DownloadWithProgress(string url, string dest, int timeoutMs, Action<long, long> progress)
     {
+        // The primary button draws this as a pill progress bar; every download reports through here.
+        ProgressGot = 0;
+        ProgressTotal = 0;
+        Action<long, long> report = delegate (long got, long total)
+        {
+            ProgressGot = got;
+            ProgressTotal = total;
+            if (progress != null) progress(got, total);
+        };
         string[] srcs = new string[Mirrors.Length + 1];
         srcs[0] = url;
         for (int i = 0; i < Mirrors.Length; i++) srcs[i + 1] = Mirrors[i] + url;
@@ -1356,7 +1366,7 @@ class Updater
             try
             {
                 try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
-                DownloadProgressFrom(srcs[idx], tmp, timeoutMs, progress, delegate () { return false; });
+                DownloadProgressFrom(srcs[idx], tmp, timeoutMs, report, delegate () { return false; });
                 string payloadKind = Path.GetExtension(dest).ToLowerInvariant();
                 if (payloadKind == ".zip" && !IsZipFile(tmp)) throw new IOException("payload is not a zip: " + srcs[idx]);
                 if (payloadKind == ".exe" && !IsMzFile(tmp)) throw new IOException("payload is not an exe: " + srcs[idx]);
@@ -4156,6 +4166,40 @@ class GtaForm : Form
         else fill = b.Hover ? Color.FromArgb(250, 255, 45, 111) : Color.FromArgb(230, 54, 54, 72);
         if (fill.A > 0) FillRound(g, r, rad, fill);
         if (!primary && !topRight && fill.A > 0) StrokeRound(g, r, rad, Color.FromArgb(70, 255, 255, 255));
+        if (primary && LarpLauncher.Busy && Updater.ProgressTotal > 0)
+        {
+            // Progress pill drawn inside the existing button: white track, accent fill, split-colour
+            // percentage. No layout or click behaviour changes.
+            long got = Updater.ProgressGot, total = Updater.ProgressTotal;
+            double frac = total > 0 ? Math.Min(1.0, Math.Max(0.0, (double)got / total)) : 0.0;
+            int wpx = (int)Math.Round(r.Width * frac);
+            Color accent = Color.FromArgb(255, 45, 111);
+            using (GraphicsPath pill = Round(r, rad))
+            {
+                g.SetClip(pill);
+                using (SolidBrush wb = new SolidBrush(Color.FromArgb(250, 255, 255, 255)))
+                    g.FillRectangle(wb, r);
+                using (SolidBrush fb = new SolidBrush(accent))
+                    g.FillRectangle(fb, new Rectangle(r.X, r.Y, wpx, r.Height));
+                g.ResetClip();
+                using (Pen bp = new Pen(accent, Math.Max(1f, (float)LarpLauncher.S(2))))
+                    g.DrawPath(bp, pill);
+            }
+            string pct = ((int)Math.Round(frac * 100)) + "%";
+            using (Font pf = new Font("Microsoft YaHei UI", 18f, FontStyle.Bold))
+            {
+                Rectangle tr = new Rectangle(r.X, r.Y, r.Width, r.Height);
+                GraphicsState st = g.Save();
+                g.SetClip(new Rectangle(r.X, r.Y, Math.Max(0, wpx), r.Height));
+                TextRenderer.DrawText(g, pct, pf, tr, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                g.Restore(st);
+                st = g.Save();
+                g.SetClip(new Rectangle(r.X + wpx, r.Y, Math.Max(0, r.Width - wpx), r.Height));
+                TextRenderer.DrawText(g, pct, pf, tr, accent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                g.Restore(st);
+            }
+            return;
+        }
         if (b.Id == ID_RECHECK)
         {
             if (!HasLarp) return;
