@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.5.11.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.11.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.12.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.12.0")]
 
 static class LarpLauncher
 {
@@ -33,7 +33,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.5.11";
+    public const string LauncherVersion = "1.5.12";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -3852,7 +3852,8 @@ class GtaForm : Form
             : H - LarpLauncher.S(132);
         int statusRight = drawerRect.X > 0 ? drawerRect.X : W;
         int statusW = Math.Max(LarpLauncher.S(240), statusRight - LarpLauncher.S(40) - LarpLauncher.S(24));
-        TextRenderer.DrawText(g, updateStatus, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(40), statusTop, statusW, LarpLauncher.S(24)), updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        string statusText = (LarpLauncher.Busy && Updater.ProgressTotal > 0) ? L.T("按下停止更新") : updateStatus;
+        TextRenderer.DrawText(g, statusText, new Font("Microsoft YaHei UI", 9f), new Rectangle(LarpLauncher.S(40), statusTop, statusW, LarpLauncher.S(24)), (LarpLauncher.Busy && Updater.ProgressTotal > 0) ? Color.FromArgb(255, 235, 180, 110) : (updateAvailable ? Color.FromArgb(235, 255, 205, 130) : Color.FromArgb(215, 210, 214, 226)), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
         // 底部提示（右下角）
         string hint = L.T("F10 游戏内菜单 · F9 帧率面板");

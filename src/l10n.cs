@@ -377,6 +377,7 @@ static class L
         d["经典"] = new string[] { "經典", "Classic", "Классический", "Classique", "クラシック" };
         d["步行/驾驶第一人称（仅 1.0.2.1）"] = new string[] { "步行/駕駛第一人稱（僅 1.0.2.1）", "First person on foot and driving (1.0.2.1 only)", "Первое лицо пешком и за рулём (только 1.0.2.1)", "Première personne à pied et en voiture (1.0.2.1)", "徒歩・運転の一人称（1.0.2.1 のみ）" };
         d["菜单外观：新样式或经典"] = new string[] { "選單外觀：新樣式或經典", "Menu look: new style or classic", "Вид меню: новый или классический", "Apparence : nouveau style ou classique", "メニュー外観：新スタイルまたはクラシック" };
+        d["按下停止更新"] = new string[] { "按下停止更新", "Press to stop updating", "Нажмите, чтобы остановить обновление", "Appuyez pour arrêter la mise à jour", "押すと更新を停止" };
         return d;
     }
 }
