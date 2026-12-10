@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.5.9.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.9.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.10.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.10.0")]
 
 static class LarpLauncher
 {
@@ -33,7 +33,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.5.9";
+    public const string LauncherVersion = "1.5.10";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -4173,7 +4173,7 @@ class GtaForm : Form
             long got = Updater.ProgressGot, total = Updater.ProgressTotal;
             double frac = total > 0 ? Math.Min(1.0, Math.Max(0.0, (double)got / total)) : 0.0;
             int wpx = (int)Math.Round(r.Width * frac);
-            Color accent = Color.FromArgb(255, 45, 111);
+            Color accent = Color.FromArgb(255, 168, 40);
             using (GraphicsPath pill = Round(r, rad))
             {
                 g.SetClip(pill);
