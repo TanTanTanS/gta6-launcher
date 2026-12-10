@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.5.15.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.15.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.21.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.21.0")]
 
 static class LarpLauncher
 {
@@ -33,7 +33,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.5.15";
+    public const string LauncherVersion = "1.5.21";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -561,21 +561,60 @@ class Updater
 
     static string AssetFromTag(string repo, string tag, string kind, bool amd)
     {
-        string used;
-        string json = TryGet("https://api.github.com/repos/" + repo + "/releases/tags/" + Uri.EscapeDataString(tag), 20000, out used);
-        if (json == null) return null;
-        foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
+        // Asset names follow the release convention; building the URL needs no API at all (the API
+        // is 60 requests an hour unauthenticated and the list endpoints are empty for these repos).
+        string builtFn = repo.IndexOf("larpcity-neo", StringComparison.OrdinalIgnoreCase) >= 0
+            ? "larpcity-" + tag + "-windows-" + (amd ? "amd-" : "nvidia-") + kind + ".zip"
+            : "larp-" + tag + "-windows-" + (amd ? "amd-" : "") + kind + ".zip";
+        string builtUrl = "https://github.com/" + repo + "/releases/download/" + Uri.EscapeDataString(tag) + "/" + builtFn;
+        return tag + "|" + builtFn + "|" + builtUrl;
+    }
+
+    // The stable tag without the API: releases/latest redirects to releases/tag/<tag>. Read it
+    // through the same mirror list as everything else, since github.com itself may be blocked.
+    static string LatestStableTag()
+    {
+        try
         {
-            string url = m.Groups[1].Value;
-            string fn = url.Substring(url.LastIndexOf('/') + 1);
-            if (!fn.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
-            if (fn.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0) continue;
-            if (fn.IndexOf("-windows-", StringComparison.OrdinalIgnoreCase) < 0) continue;
-            if (fn.IndexOf("-arc-", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-            bool isAmd = fn.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (isAmd != amd) continue;
-            return tag + "|" + fn + "|" + url;
+            string used;
+            string html = TryGet("https://github.com/larpcity/larp/releases/latest", 20000, out used);
+            if (html != null)
+            {
+                Match m = Regex.Match(html, "og:url\"\\s+content=\"https://github.com/larpcity/larp/releases/tag/([^\"]+)\"");
+                if (m.Success) return Uri.UnescapeDataString(m.Groups[1].Value);
+                m = Regex.Match(html, "/larp/releases/tag/([^\"'<>]+)");
+                if (m.Success) return Uri.UnescapeDataString(m.Groups[1].Value);
+            }
         }
+        catch { }
+        try
+        {
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://github.com/larpcity/larp/releases/latest");
+            req.UserAgent = "larp-launcher";
+            req.AllowAutoRedirect = false;
+            req.Timeout = 15000;
+            try
+            {
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                {
+                    string loc = resp.Headers["Location"];
+                    if (loc == null) loc = resp.ResponseUri.AbsoluteUri;
+                    Match m = Regex.Match(loc ?? "", "/releases/tag/([^/?#]+)");
+                    if (m.Success) return Uri.UnescapeDataString(m.Groups[1].Value);
+                }
+            }
+            catch (WebException wex)
+            {
+                HttpWebResponse wr = wex.Response as HttpWebResponse;
+                if (wr != null)
+                {
+                    string loc = wr.Headers["Location"];
+                    Match m = Regex.Match(loc ?? "", "/releases/tag/([^/?#]+)");
+                    if (m.Success) return Uri.UnescapeDataString(m.Groups[1].Value);
+                }
+            }
+        }
+        catch { }
         return null;
     }
 
@@ -601,6 +640,11 @@ class Updater
 
     static string LatestStableAsset(string kind)
     {
+        bool amd = AmdMode;
+        // No API needed: read the stable tag from the releases/latest redirect, then build the URL.
+        string webTag = LatestStableTag();
+        if (!string.IsNullOrEmpty(webTag) && webTag.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) < 0)
+            return AssetFromTag("larpcity/larp", webTag, kind, amd);
         string used;
         string json = TryGet("https://api.github.com/repos/larpcity/larp/releases/latest", 15000, out used);
         if (json == null) return null;
@@ -608,7 +652,6 @@ class Updater
         if (!tag.Success) return null;
         string t = tag.Groups[1].Value;
         if (t.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0) return null;
-        bool amd = AmdMode;
         foreach (Match m in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
         {
             string url = m.Groups[1].Value;
@@ -626,10 +669,7 @@ class Updater
 
     public static string FindChannelAsset(string kind, bool rcOnly)
     {
-        string used;
-        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=60&x=" + DateTime.UtcNow.Ticks, 25000, out used);
-        if (json == null) json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=60&x=" + DateTime.UtcNow.Ticks, 25000, out used);
-        if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。请稍后再试。"));
+        string json = "[]"; // list API is empty for larpcity/larp (immutable releases); use atom below
         bool amd = AmdMode;
         string bestTag = "", bestName = "", bestUrl = "", bestVer = "";
         MatchCollection tm = Regex.Matches(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
@@ -683,9 +723,7 @@ class Updater
 
     static string FindLatestLarpAsset(string kind)
     {
-        string used;
-        string json = TryGet("https://api.github.com/repos/larpcity/larp/releases?per_page=40&x=" + DateTime.UtcNow.Ticks, 20000, out used);
-        if (json == null) return null;
+        string json = "[]"; // atom below
         string bestTag = "", bestName = "", bestUrl = "";
         string bestRc = "";
         MatchCollection pm = Regex.Matches(json, "\"prerelease\"\\s*:\\s*(true|false)");
@@ -726,11 +764,13 @@ class Updater
             foreach (string t in AtomTags("larpcity/larp"))
             {
                 bool isRc = t.IndexOf("-rc.", StringComparison.OrdinalIgnoreCase) >= 0;
-                if (isRc && (bestRc.Length == 0 || LarpVerNewer(t.Replace("-amd", ""), bestRc.Replace("-amd", "")))) bestRc = t;
                 bool isAmd = t.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0;
+                // Only this vendor's real Windows tags: linux/arc/test tags must not become the
+                // "可获取 vX" hint or a download target.
                 if (isAmd != amd) continue;
-                if (isRc && (!IncludeRc || StableOnly)) continue;
                 if (!Regex.IsMatch(t, @"^v\d+(?:\.\d+){1,3}(?:-amd)?(?:-rc\.\d+)?$", RegexOptions.IgnoreCase)) continue;
+                if (isRc && (bestRc.Length == 0 || LarpVerNewer(t.Replace("-amd", ""), bestRc.Replace("-amd", "")))) bestRc = t;
+                if (isRc && (!IncludeRc || StableOnly)) continue;
                 cands.Add(t);
             }
             cands.Sort(delegate (string a, string b) { return LarpVerNewer(a.Replace("-amd", ""), b.Replace("-amd", "")) ? -1 : 1; });
@@ -994,6 +1034,21 @@ class Updater
         try { string p = CachePath(key); if (p != null) File.WriteAllText(p, body, new UTF8Encoding(false)); } catch { }
     }
 
+    // A mirror can answer 200 with its own error/redirect page; only accept a body that can be the
+    // thing we asked for, otherwise it gets parsed as "no releases" and the check goes offline.
+    static bool LooksValid(string url, string body)
+    {
+        if (body == null) return false;
+        string t = body.TrimStart();
+        if (t.Length < 20) return false;
+        if (url.IndexOf("api.github.com", StringComparison.OrdinalIgnoreCase) >= 0)
+            return t[0] == '{' || t[0] == '[';
+        if (url.IndexOf(".atom", StringComparison.OrdinalIgnoreCase) >= 0)
+            return body.IndexOf("<feed", StringComparison.OrdinalIgnoreCase) >= 0;
+        return body.IndexOf("<html", StringComparison.OrdinalIgnoreCase) >= 0
+            || body.IndexOf("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
     public static string TryGet(string url, int timeoutMs, out string usedUrl)
     {
         usedUrl = url;
@@ -1001,7 +1056,7 @@ class Updater
         lock (HttpMem)
         {
             string hit;
-            if (HttpMem.TryGetValue(key, out hit) && (DateTime.UtcNow - HttpMemAt[key]).TotalMinutes < 10) return hit;
+            if (HttpMem.TryGetValue(key, out hit) && LooksValid(url, hit) && (DateTime.UtcNow - HttpMemAt[key]).TotalMinutes < 10) return hit;
         }
         string path = CachePath(key);
         try
@@ -1009,16 +1064,47 @@ class Updater
             if (path != null && File.Exists(path) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(path)).TotalMinutes < 10)
             {
                 string body = File.ReadAllText(path);
-                lock (HttpMem) { HttpMem[key] = body; HttpMemAt[key] = DateTime.UtcNow; }
-                return body;
+                if (LooksValid(url, body))
+                {
+                    lock (HttpMem) { HttpMem[key] = body; HttpMemAt[key] = DateTime.UtcNow; }
+                    return body;
+                }
             }
         }
         catch { }
-        try { string body = HttpGet(url, timeoutMs); CacheStore(key, body); return body; } catch { }
-        foreach (string m in Mirrors)
+        // Race the direct URL and every mirror; the first body wins. Trying them one after another
+        // took minutes when github.com is blocked, which is what made the check sit at "checking".
+        string[] srcs = new string[Mirrors.Length + 1];
+        srcs[0] = url;
+        for (int i = 0; i < Mirrors.Length; i++) srcs[i + 1] = Mirrors[i] + url;
+        string result = null;
+        string localUsed = url;
+        object gate = new object();
+        ManualResetEvent done = new ManualResetEvent(false);
+        int per = Math.Max(4000, Math.Min(timeoutMs, 8000));
+        for (int i = 0; i < srcs.Length; i++)
         {
-            try { string body = HttpGet(m + url, timeoutMs); usedUrl = m + url; CacheStore(key, body); return body; } catch { }
+            string src = srcs[i];
+            Thread th = new Thread(delegate ()
+            {
+                try
+                {
+                    string body = HttpGet(src, per);
+                    if (!LooksValid(src, body)) return;
+                    lock (gate)
+                    {
+                        if (result == null) { result = body; localUsed = src; }
+                    }
+                    done.Set();
+                }
+                catch { }
+            });
+            th.IsBackground = true;
+            th.Start();
         }
+        done.WaitOne(Math.Min(12000, per + 3000));
+        done.Close();
+        if (result != null) { usedUrl = localUsed; CacheStore(key, result); return result; }
         // GitHub limits unauthenticated API calls to 60 an hour; an older copy (up to a week)
         // keeps the update check working instead of reporting the launcher offline.
         try
@@ -1026,8 +1112,11 @@ class Updater
             if (path != null && File.Exists(path))
             {
                 string body = File.ReadAllText(path);
-                lock (HttpMem) { HttpMem[key] = body; HttpMemAt[key] = DateTime.UtcNow; }
-                return body;
+                if (LooksValid(url, body))
+                {
+                    lock (HttpMem) { HttpMem[key] = body; HttpMemAt[key] = DateTime.UtcNow; }
+                    return body;
+                }
             }
         }
         catch { }
@@ -1184,9 +1273,7 @@ class Updater
 
     public static string CheckLatestNeo(string root)
     {
-        string used;
-        string json = TryGet("https://api.github.com/repos/larpcity/larpcity-neo/releases?per_page=20&x=" + DateTime.UtcNow.Ticks, 20000, out used);
-        if (json == null) throw new Exception(L.T("连不上 GitHub（直连和代理都失败）。请稍后再试。"));
+        string json = "[]"; // list API is empty for larpcity-neo (immutable releases); use atom below
         bool amd = AmdMode;
         MatchCollection tm = Regex.Matches(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
         string bestTag = "", bestName = "", bestUrl = "";
@@ -1339,10 +1426,13 @@ class Updater
         DownloadActive = true;
         Action<long, long> report = delegate (long got, long total)
         {
-            // Total first: the painter can read between the two writes, and a stale 1-byte total
-            // would flash 100% before the real content length arrives.
+            // 100% is reserved for the moment the file passed the zip/exe check and was moved into
+            // place: a mirror that returns a bad payload can therefore never show 100% and then
+            // fall back to 0% when the next mirror is tried.
+            long shown = got;
+            if (total > 0 && shown >= total) shown = total - 1;
             ProgressTotal = total;
-            ProgressGot = got;
+            ProgressGot = shown;
             if (progress != null) progress(got, total);
         };
         try
@@ -1372,12 +1462,16 @@ class Updater
             try
             {
                 try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                ProgressGot = 0; ProgressTotal = 0;
                 DownloadProgressFrom(srcs[idx], tmp, timeoutMs, report, delegate () { return false; });
                 string payloadKind = Path.GetExtension(dest).ToLowerInvariant();
                 if (payloadKind == ".zip" && !IsZipFile(tmp)) throw new IOException("payload is not a zip: " + srcs[idx]);
                 if (payloadKind == ".exe" && !IsMzFile(tmp)) throw new IOException("payload is not an exe: " + srcs[idx]);
                 try { if (File.Exists(dest)) File.Delete(dest); } catch { }
                 File.Move(tmp, dest);
+                // Validated and in place: this is the only place that shows 100%.
+                if (ProgressTotal < 1) ProgressTotal = 1;
+                ProgressGot = ProgressTotal;
                 return;
             }
             catch (Exception ex) { lastErr = ex.Message; try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
@@ -3191,7 +3285,11 @@ class GtaForm : Form
                         else dSt = L.T("DLSS 已是最新");
                     }
                 }
-                catch { }
+                catch
+                {
+                    // API quota/blocked: keep the segment in the status line instead of dropping it.
+                    dSt = Updater.DlssInstalled(LarpLauncher.Root) ? L.T("DLSS 已是最新") : L.T("DLSS 未安装");
+                }
             }
             // 启动器自身更新
             try
@@ -4175,6 +4273,26 @@ class GtaForm : Form
         else fill = b.Hover ? Color.FromArgb(250, 255, 45, 111) : Color.FromArgb(230, 54, 54, 72);
         if (fill.A > 0) FillRound(g, r, rad, fill);
         if (!primary && !topRight && fill.A > 0) StrokeRound(g, r, rad, Color.FromArgb(70, 255, 255, 255));
+        if (b.Id == ID_ROLLBACK && LarpLauncher.Busy && (Updater.DownloadActive || Updater.ProgressTotal > 0))
+        {
+            // The rollback row is a download too: same pill, sized to the small button.
+            long rgot = Updater.ProgressGot, rtotal = Updater.ProgressTotal;
+            double rfrac = rtotal > 0 ? Math.Min(1.0, Math.Max(0.0, (double)rgot / rtotal)) : 0.0;
+            int rw = (int)Math.Round(r.Width * rfrac);
+            using (GraphicsPath rpill = Round(r, rad))
+            {
+                g.SetClip(rpill);
+                using (SolidBrush tb = new SolidBrush(Color.FromArgb(220, 54, 54, 64)))
+                    g.FillRectangle(tb, r);
+                using (SolidBrush fb = new SolidBrush(Color.FromArgb(248, 255, 168, 40)))
+                    g.FillRectangle(fb, new Rectangle(r.X, r.Y, rw, r.Height));
+                g.ResetClip();
+            }
+            string rpct = ((int)Math.Round(rfrac * 100)) + "%";
+            using (Font rf = new Font("Microsoft YaHei UI", 9f, FontStyle.Bold))
+                TextRenderer.DrawText(g, rpct, rf, r, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            return;
+        }
         if (primary && LarpLauncher.Busy && (Updater.DownloadActive || Updater.ProgressTotal > 0))
         {
             // Progress pill inside the existing button: transparent grey track (the button's own
