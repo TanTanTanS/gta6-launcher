@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.5.10.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.10.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.11.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.11.0")]
 
 static class LarpLauncher
 {
@@ -33,7 +33,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.5.10";
+    public const string LauncherVersion = "1.5.11";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -4168,8 +4168,8 @@ class GtaForm : Form
         if (!primary && !topRight && fill.A > 0) StrokeRound(g, r, rad, Color.FromArgb(70, 255, 255, 255));
         if (primary && LarpLauncher.Busy && Updater.ProgressTotal > 0)
         {
-            // Progress pill drawn inside the existing button: white track, accent fill, split-colour
-            // percentage. No layout or click behaviour changes.
+            // Progress pill inside the existing button: transparent grey track (the button's own
+            // colour shows through), amber fill, centred percentage. No click/layout changes.
             long got = Updater.ProgressGot, total = Updater.ProgressTotal;
             double frac = total > 0 ? Math.Min(1.0, Math.Max(0.0, (double)got / total)) : 0.0;
             int wpx = (int)Math.Round(r.Width * frac);
@@ -4177,26 +4177,20 @@ class GtaForm : Form
             using (GraphicsPath pill = Round(r, rad))
             {
                 g.SetClip(pill);
-                using (SolidBrush wb = new SolidBrush(Color.FromArgb(250, 255, 255, 255)))
-                    g.FillRectangle(wb, r);
-                using (SolidBrush fb = new SolidBrush(accent))
+                using (SolidBrush tb = new SolidBrush(Color.FromArgb(240, 84, 86, 98)))
+                    g.FillRectangle(tb, r);
+                using (SolidBrush fb = new SolidBrush(Color.FromArgb(240, accent)))
                     g.FillRectangle(fb, new Rectangle(r.X, r.Y, wpx, r.Height));
                 g.ResetClip();
-                using (Pen bp = new Pen(accent, Math.Max(1f, (float)LarpLauncher.S(2))))
+                using (Pen bp = new Pen(Color.FromArgb(90, 255, 255, 255), Math.Max(1f, (float)LarpLauncher.S(1))))
                     g.DrawPath(bp, pill);
             }
             string pct = ((int)Math.Round(frac * 100)) + "%";
             using (Font pf = new Font("Microsoft YaHei UI", 18f, FontStyle.Bold))
             {
                 Rectangle tr = new Rectangle(r.X, r.Y, r.Width, r.Height);
-                GraphicsState st = g.Save();
-                g.SetClip(new Rectangle(r.X, r.Y, Math.Max(0, wpx), r.Height));
+                TextRenderer.DrawText(g, pct, pf, new Rectangle(tr.X + LarpLauncher.S(1), tr.Y + LarpLauncher.S(1), tr.Width, tr.Height), Color.FromArgb(140, 0, 0, 0), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 TextRenderer.DrawText(g, pct, pf, tr, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-                g.Restore(st);
-                st = g.Save();
-                g.SetClip(new Rectangle(r.X + wpx, r.Y, Math.Max(0, r.Width - wpx), r.Height));
-                TextRenderer.DrawText(g, pct, pf, tr, accent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-                g.Restore(st);
             }
             return;
         }
