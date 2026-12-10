@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.5.13.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.13.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.14.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.14.0")]
 
 static class LarpLauncher
 {
@@ -33,7 +33,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.5.13";
+    public const string LauncherVersion = "1.5.14";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -1333,8 +1333,10 @@ class Updater
     public static void DownloadWithProgress(string url, string dest, int timeoutMs, Action<long, long> progress)
     {
         // The primary button draws this as a pill progress bar; every download reports through here.
+        // Start at 0/1 rather than 0/0 so the pill (and "press to stop") is there from the first
+        // moment, including the mirror-latency probe before bytes start flowing.
         ProgressGot = 0;
-        ProgressTotal = 0;
+        ProgressTotal = 1;
         Action<long, long> report = delegate (long got, long total)
         {
             ProgressGot = got;
