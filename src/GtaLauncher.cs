@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyCompany("TanTanTanS")]
 [assembly: System.Reflection.AssemblyProduct("Larp Launcher")]
 [assembly: System.Reflection.AssemblyDescription("Larp launcher for Grand Theft Auto VI")]
-[assembly: System.Reflection.AssemblyVersion("1.5.12.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.12.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.13.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.13.0")]
 
 static class LarpLauncher
 {
@@ -33,7 +33,7 @@ static class LarpLauncher
     public static GtaForm Form;
     public static volatile bool Busy;
     public static double K = 1.0;
-    public const string LauncherVersion = "1.5.12";
+    public const string LauncherVersion = "1.5.13";
 
     public static int S(int v) { return (int)Math.Round(v * K); }
 
@@ -4178,13 +4178,11 @@ class GtaForm : Form
             using (GraphicsPath pill = Round(r, rad))
             {
                 g.SetClip(pill);
-                using (SolidBrush tb = new SolidBrush(Color.FromArgb(240, 84, 86, 98)))
+                using (SolidBrush tb = new SolidBrush(Color.FromArgb(220, 54, 54, 64)))
                     g.FillRectangle(tb, r);
-                using (SolidBrush fb = new SolidBrush(Color.FromArgb(240, accent)))
+                using (SolidBrush fb = new SolidBrush(Color.FromArgb(248, accent)))
                     g.FillRectangle(fb, new Rectangle(r.X, r.Y, wpx, r.Height));
                 g.ResetClip();
-                using (Pen bp = new Pen(Color.FromArgb(90, 255, 255, 255), Math.Max(1f, (float)LarpLauncher.S(1))))
-                    g.DrawPath(bp, pill);
             }
             string pct = ((int)Math.Round(frac * 100)) + "%";
             using (Font pf = new Font("Microsoft YaHei UI", 18f, FontStyle.Bold))
